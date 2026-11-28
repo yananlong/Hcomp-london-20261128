@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { FAMILIES, familyOf } from "./content.js";
+import { FAMILIES, familyOf } from "./feelings.js";
 import { useDwellEngine } from "./dwell.jsx";
 import { Grid, Cell, Panel, Back, Option, Primary, Icon } from "./Grid.jsx";
 
@@ -27,7 +27,7 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
   const [st, setSt] = useState(initial ?? HOME);
   const go = (patch) => setSt((s) => ({ ...s, ...patch }));
   const home = () => setSt(HOME);
-  useImperativeHandle(ref, () => ({ select: engine.selectCurrent, home }), []);
+  useImperativeHandle(ref, () => ({ select: engine.selectCurrent, command: engine.commandCurrent, home }), []);
 
   const enteredAt = useRef(performance.now());
   useEffect(() => { enteredAt.current = performance.now(); onEvent?.({ type: "screen", screen: st.screen }); }, [st.screen]);
@@ -116,7 +116,10 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
           const choose = s === "ask"
             ? () => go({ screen: "confirm", item: it })
             : () => go({ screen: "review", topic: it, feeling: null });
-          return <Option key={it.id} n={grid} cell={cell} label={it.label} detail={it.detail} onSelect={pick(it.label, choose)} />;
+          // Same double-blink cells as the overlay: bottom-left = Ask, bottom-right = Tell (3 × 3 only).
+          const cmd = grid === 3 && i + 1 === 6 ? { label: "Ask", run: pick("•• ask", () => go({ screen: "ask" })) }
+            : grid === 3 && i + 1 === 8 ? { label: "Tell", run: pick("•• tell", () => go({ screen: "tell" })) } : undefined;
+          return <Option key={it.id} n={grid} cell={cell} label={it.label} detail={it.detail} onSelect={pick(it.label, choose)} command={cmd} />;
         })}
       </Grid>
     );

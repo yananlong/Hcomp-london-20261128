@@ -1,7 +1,7 @@
 // Run: node --test drafts/gaze-overlay/tests/doubleBlink.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createDoubleBlink, WINDOW_MS, REFRACTORY_MS, MIN_BLINK_MS } from "../src/doubleBlink.js";
+import { createDoubleBlink, WINDOW_MS, REFRACTORY_MS, MIN_BLINK_MS } from "../../../packages/glance-ui/src/doubleBlink.js";
 
 const setup = () => { const fired = []; return { fired, d: createDoubleBlink((c) => fired.push(c)) }; };
 

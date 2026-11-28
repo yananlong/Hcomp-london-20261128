@@ -55,9 +55,9 @@ export function Back({ n, onSelect, stop = false }) {
 }
 
 /** A choice from a list: a short label and, optionally, one fact from the page under it. */
-export function Option({ n, cell, label, detail, onSelect }) {
+export function Option({ n, cell, label, detail, onSelect, command }) {
   return (
-    <Cell n={n} cell={cell} className="opt" onSelect={onSelect}>
+    <Cell n={n} cell={cell} className="opt" onSelect={onSelect} command={command}>
       <h2>{label}</h2>
       {detail && <p>{detail}</p>}
     </Cell>
