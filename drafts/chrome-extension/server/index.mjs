@@ -80,8 +80,8 @@ function parseVision(raw) {
 }
 
 async function tts({ text, voice_id }) {
-  const key = env("MISTRAL_API_KEY");
-  if (!key) throw new HttpError(501, "MISTRAL_API_KEY not set in .env");
+  const key = env("VOXTRAL_API_KEY");
+  if (!key) throw new HttpError(501, "VOXTRAL_API_KEY not set in .env");
   if (!text) throw new HttpError(400, "text required");
   const r = await fetch("https://api.mistral.ai/v1/audio/speech", {
     method: "POST",
@@ -94,8 +94,8 @@ async function tts({ text, voice_id }) {
 }
 
 async function stt({ audio, mime }) {
-  const key = env("MISTRAL_API_KEY");
-  if (!key) throw new HttpError(501, "MISTRAL_API_KEY not set in .env");
+  const key = env("VOXTRAL_API_KEY");
+  if (!key) throw new HttpError(501, "VOXTRAL_API_KEY not set in .env");
   if (!audio) throw new HttpError(400, "audio required");
   const form = new FormData();
   form.set("model", STT_MODEL);
@@ -142,7 +142,7 @@ const routes = {
   "GET /api/health": async () => ({
     ok: true,
     vision: !!env("HCOMPANY_API_KEY"),
-    voice: !!env("MISTRAL_API_KEY"),
+    voice: !!env("VOXTRAL_API_KEY"),
     zendesk: !!(env("ZENDESK_SUBDOMAIN") && env("ZENDESK_EMAIL") && (env("ZENDESK_API_TOKEN") || env("ZENDESK_PASSWORD"))),
   }),
 };

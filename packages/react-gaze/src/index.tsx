@@ -385,7 +385,7 @@ const btn: React.CSSProperties = {
   background: "#1e293b", color: "#f1f5f9", cursor: "pointer", marginRight: 10,
 };
 
-const GREEN = "#22c55e", AMBER = "#f59e0b", SKY = "#38bdf8";
+const GREEN = "#22e06b", AMBER = "#fbbf24", SKY = "#38bdf8";
 const pct = (n: number) => `${n * 100}%`;
 const CSS = `
 @keyframes gazeShrink{from{transform:scale(1)}to{transform:scale(.3)}}
@@ -412,20 +412,24 @@ function Dot({ t, to, ms, color, ring, captureMs, glow }: { t: GazePoint; to?: G
       transition: moving ? `left ${ms}ms linear, top ${ms}ms linear` : "none",
     }}>
       {ring && <div className="gaze-anim" style={{
-        position: "absolute", width: 56, height: 56, margin: -28, borderRadius: "50%", border: `2px solid ${ring}`, opacity: 0.9,
+        position: "absolute", width: 110, height: 110, margin: -55, borderRadius: "50%", border: `5px solid ${ring}`, opacity: 0.95,
+        boxShadow: `0 0 18px ${ring}`,
         animation: `gazeShrink ${SETTLE_MS}ms ease-out forwards`,
       }} />}
       {captureMs && (
-        <svg width={44} height={44} style={{ position: "absolute", left: -22, top: -22, transform: "rotate(-90deg)" }}>
-          <circle cx={22} cy={22} r={19} fill="none" stroke="rgba(148,163,184,.35)" strokeWidth={3} />
-          <circle className="gaze-anim" cx={22} cy={22} r={19} fill="none" stroke={GREEN} strokeWidth={3} strokeLinecap="round"
+        <svg width={76} height={76} style={{ position: "absolute", left: -38, top: -38, transform: "rotate(-90deg)" }}>
+          <circle cx={38} cy={38} r={33} fill="none" stroke="rgba(255,255,255,.3)" strokeWidth={6} />
+          <circle className="gaze-anim" cx={38} cy={38} r={33} fill="none" stroke={GREEN} strokeWidth={6} strokeLinecap="round"
             pathLength={1} strokeDasharray={1} style={{ animation: `gazeFill ${captureMs}ms linear forwards` }} />
         </svg>
       )}
       <div style={{
-        position: "absolute", width: 18, height: 18, margin: -9, borderRadius: "50%", background: color,
-        boxShadow: glow ? `0 0 14px 2px ${color}` : "none", transition: "background .15s",
-      }} />
+        position: "absolute", width: 30, height: 30, margin: -15, borderRadius: "50%", background: color,
+        border: "4px solid #fff", boxSizing: "border-box",
+        boxShadow: `0 0 0 3px rgba(0,0,0,.55), 0 0 ${glow ? 28 : 16}px ${glow ? 8 : 3}px ${color}`, transition: "background .15s",
+      }}>
+        <div style={{ position: "absolute", left: "50%", top: "50%", width: 6, height: 6, margin: -3, borderRadius: "50%", background: "#0f172a" }} />
+      </div>
     </div>
   );
 }
@@ -441,9 +445,9 @@ function Route({ plan, step, drawing }: { plan: PlanStep[]; step: number; drawin
         const common = { x1: a.x * 100, y1: a.y * 100, x2: b.x * 100, y2: b.y * 100, vectorEffect: "non-scaling-stroke" as const, strokeLinecap: "round" as const };
         return (
           <g key={i}>
-            <line {...common} stroke="rgba(148,163,184,.28)" strokeWidth={2} strokeDasharray="2 8" />
+            <line {...common} stroke={now ? "rgba(251,191,36,.9)" : "rgba(226,232,240,.5)"} strokeWidth={now ? 5 : 3} strokeDasharray="3 9" />
             {(done || (now && drawing)) && (
-              <line {...common} className="gaze-anim" stroke={GREEN} strokeWidth={5} opacity={0.85} pathLength={1}
+              <line {...common} className="gaze-anim" stroke={GREEN} strokeWidth={10} opacity={0.95} pathLength={1}
                 strokeDasharray={1} strokeDashoffset={done ? 0 : 1}
                 style={now && drawing ? { animation: `gazeDraw ${s.ms}ms linear forwards` } : undefined} />
             )}
@@ -472,15 +476,15 @@ function ResultMap({ result, live }: { result: CalibrationResult; live: GazePoin
         <line x1={0} y1={50} x2={100} y2={50} stroke="rgba(148,163,184,.25)" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="4 6" />
         {result.perPoint.map((p, i) => p.gotPoint && (
           <line key={i} x1={p.target.x * 100} y1={p.target.y * 100} x2={p.gotPoint.x * 100} y2={p.gotPoint.y * 100}
-            stroke={p.got === p.quadrant ? GREEN : "#f87171"} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+            stroke={p.got === p.quadrant ? GREEN : "#f87171"} strokeWidth={4} vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
       {result.perPoint.map((p, i) => (
         <div key={i}>
-          <div style={{ position: "absolute", left: pct(p.target.x), top: pct(p.target.y), width: 26, height: 26, margin: -13, borderRadius: "50%", border: `2px solid ${SKY}` }} />
+          <div style={{ position: "absolute", left: pct(p.target.x), top: pct(p.target.y), width: 40, height: 40, margin: -20, borderRadius: "50%", border: `5px solid ${SKY}`, boxShadow: "0 0 10px rgba(56,189,248,.7)" }} />
           {p.gotPoint && (
             <div title="where the tracker thought you looked" style={{
-              position: "absolute", left: pct(p.gotPoint.x), top: pct(p.gotPoint.y), width: 14, height: 14, margin: -7, borderRadius: "50%",
+              position: "absolute", left: pct(p.gotPoint.x), top: pct(p.gotPoint.y), width: 24, height: 24, margin: -12, borderRadius: "50%", border: "3px solid #fff", boxSizing: "border-box",
               background: p.got === p.quadrant ? GREEN : "#f87171",
             }} />
           )}
@@ -488,8 +492,8 @@ function ResultMap({ result, live }: { result: CalibrationResult; live: GazePoin
       ))}
       {live && (
         <div style={{ position: "absolute", left: pct(live.x), top: pct(live.y), width: 0, height: 0, transition: "left .08s linear, top .08s linear" }}>
-          <div className="gaze-anim" style={{ position: "absolute", width: 34, height: 34, margin: -17, borderRadius: "50%", background: "rgba(250,204,21,.35)", animation: "gazePulse 1.4s ease-in-out infinite" }} />
-          <div style={{ position: "absolute", width: 14, height: 14, margin: -7, borderRadius: "50%", background: "#facc15", border: "2px solid #fff" }} />
+          <div className="gaze-anim" style={{ position: "absolute", width: 64, height: 64, margin: -32, borderRadius: "50%", background: "rgba(250,204,21,.4)", animation: "gazePulse 1.4s ease-in-out infinite" }} />
+          <div style={{ position: "absolute", width: 28, height: 28, margin: -14, borderRadius: "50%", background: "#facc15", border: "4px solid #fff", boxSizing: "border-box", boxShadow: "0 0 0 3px rgba(0,0,0,.5), 0 0 18px #facc15" }} />
         </div>
       )}
     </div>
@@ -590,22 +594,22 @@ export function GazeCalibration({
       {/* Corner / point stops: faint until reached, green once done. */}
       {!validating && phase !== "fitting" && CALIBRATION_PLAN.map((s, i) => s.kind === "point" && (
         <div key={i} style={{
-          position: "absolute", left: pct(s.at.x), top: pct(s.at.y), width: 14, height: 14, margin: -7, borderRadius: "50%",
-          background: info && i < info.step ? GREEN : "rgba(148,163,184,.35)", transition: "background .3s",
+          position: "absolute", left: pct(s.at.x), top: pct(s.at.y), width: 24, height: 24, margin: -12, borderRadius: "50%", boxSizing: "border-box",
+          background: info && i < info.step ? GREEN : "rgba(226,232,240,.35)", border: "3px solid " + (info && i < info.step ? "#fff" : "rgba(226,232,240,.85)"), transition: "background .3s",
         }} />
       ))}
       {t ? (
         <Dot
           key={`${n}`} t={t} to={phase === "trace" || phase === "travel" ? info?.to : undefined} ms={info?.ms}
-          color={phase === "travel" ? "rgba(245,158,11,.6)" : color} glow={phase === "trace"}
+          color={phase === "travel" ? "#fbbf24" : color} glow={phase === "trace"}
           ring={phase === "settle" || phase === "validate-settle" ? (validating ? SKY : AMBER) : undefined}
           captureMs={phase === "capture" ? CAPTURE_MS : undefined}
         />
       ) : <div style={{ textAlign: "center", marginTop: "45vh" }}>Fitting…</div>}
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 28, textAlign: "center", pointerEvents: "none" }}>
-        <div aria-live="polite" style={{ fontWeight: 600 }}>{captionFor(phase, cur?.kind ?? null)}</div>
-        <div style={{ margin: "10px auto 0", width: "min(320px, 70vw)", height: 6, borderRadius: 3, background: "rgba(148,163,184,.25)" }}>
-          <div style={{ width: `${Math.round(progress * 100)}%`, height: "100%", borderRadius: 3, background: validating ? SKY : GREEN, transition: "width .4s" }} />
+        <div aria-live="polite" style={{ fontWeight: 700, fontSize: 20 }}>{captionFor(phase, cur?.kind ?? null)}</div>
+        <div style={{ margin: "10px auto 0", width: "min(320px, 70vw)", height: 10, borderRadius: 5, background: "rgba(148,163,184,.3)" }}>
+          <div style={{ width: `${Math.round(progress * 100)}%`, height: "100%", borderRadius: 5, background: validating ? SKY : GREEN, transition: "width .4s" }} />
         </div>
       </div>
     </div>
