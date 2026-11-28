@@ -4,24 +4,27 @@ Webcam eye tracking for React, built on [WebEyeTrack](https://github.com/RedFore
 (MIT; MediaPipe face mesh + the BlazeGaze CNN with few-shot on-device personalisation, [paper](https://arxiv.org/abs/2508.19544)).
 Everything runs in the browser; video never leaves the device.
 
-On top of WebEyeTrack this package adds:
+On top of WebEyeTrack this package adds a coarse, robust "look at a corner, long-blink to select" interaction:
 
-- **Guided calibration**: pre-flight check (face found, distance), 13 targets with a shrinking-ring cue, *many frames per target* with outlier rejection (WebEyeTrack alone adapts on one click at a time).
-- **Measured accuracy**: after fitting, 5 held-out validation points give an error in px / % of screen and a good / ok / poor verdict, with Recalibrate.
-- **Steadier cursor**: One Euro filter + fixation dead-zone on top of WebEyeTrack's Kalman filter; blinks and lost faces hold the last point.
+- **Four-corner calibration** with a pre-flight check (face found, distance), many frames per corner and outlier rejection (WebEyeTrack alone adapts on one click at a time). Four held-out quadrant checks then report how many times the right quadrant was picked (good / ok / poor), with Recalibrate.
+- **Quadrant highlight** (`GazeQuadrants`): the quadrant you look at lights up, with hysteresis at the midlines so it doesn't flicker.
+- **Long blink to select**: eyes closed for `longBlinkMs` (default 800 ms, natural blinks are < 400 ms) fires `onSelect(quadrant)`, using where you were looking just *before* the lids drooped. Lost faces don't count as blinks.
+- **Distance tuner** (`DistanceTuner`): a violin-tuner gauge at the top of the screen — too close / in range / too far, relative to the distance you calibrated at (±15%).
+- **Steadier gaze**: One Euro filter + fixation dead-zone on top of WebEyeTrack's Kalman filter.
 - Optional `clickRefine` drift correction (each click = "I'm looking here").
 
 ```jsx
-import { useGaze, GazeCalibration } from "react-gaze-tracker";
+import { useGaze, GazeCalibration, GazeQuadrants, DistanceTuner, QUADRANT_NAMES } from "react-gaze-tracker";
 
 function App() {
-  const gaze = useGaze({ smoothing: { minCutoff: 0.5, beta: 0.004, deadzonePx: 22 } });
+  const gaze = useGaze({ onSelect: (q) => console.log("selected", QUADRANT_NAMES[q]) });
   const [cal, setCal] = useState(false);
   return (
     <>
       <button onClick={async () => { await gaze.start(); setCal(true); }}>Start eye tracking</button>
-      <GazeCalibration gaze={gaze} active={cal} onDone={(result) => setCal(false)} />
-      {gaze.gaze && <div>gaze: {gaze.gaze.x.toFixed(2)}, {gaze.gaze.y.toFixed(2)}</div>}
+      <GazeCalibration gaze={gaze} active={cal} onDone={() => setCal(false)} />
+      <GazeQuadrants gaze={gaze} labels={["Yes", "No", "Help", "Menu"]} />
+      <DistanceTuner gaze={gaze} />
     </>
   );
 }
