@@ -28,7 +28,7 @@ def load_env(path=ENV_PATH):
             os.environ.setdefault(k.strip(), v.strip().strip("'\""))
 
 
-def chat(prompt, max_tokens=200):
+def chat(prompt, max_tokens=2000):
     key = os.environ.get("HCOMPANY_API_KEY")
     if not key:
         sys.exit(f"HCOMPANY_API_KEY not set. Add it to {ENV_PATH} (see .env.example).")
@@ -44,7 +44,16 @@ def chat(prompt, max_tokens=200):
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            return json.load(r)["choices"][0]["message"]["content"]
+            choice = json.load(r)["choices"][0]
+        # Holo3 is a reasoning model: it may spend the whole budget thinking
+        # and return content=None with finish_reason "length".
+        content = choice["message"].get("content")
+        if not content:
+            sys.exit(
+                f"No content returned (finish_reason={choice.get('finish_reason')}). "
+                "The model likely ran out of tokens while reasoning; raise max_tokens."
+            )
+        return content
     except urllib.error.HTTPError as e:
         sys.exit(f"HTTP {e.code} from API: {e.read().decode(errors='replace')}")
     except urllib.error.URLError as e:
@@ -53,5 +62,5 @@ def chat(prompt, max_tokens=200):
 
 if __name__ == "__main__":
     load_env()
-    prompt = " ".join(sys.argv[1:]) or "Say hello in one short sentence."
+    prompt = " ".join(sys.argv[1:]) or "Say hello in one short paragraph."
     print(chat(prompt))
