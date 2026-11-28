@@ -17,6 +17,24 @@ import overlayCss from "glance-ui/overlay.css?inline";
 
 if (window.top === window && !window.__glanceExtension) {
   window.__glanceExtension = true;
+
+  // The dwell engine hit-tests with rootRef.current.elementFromPoint when available, else
+  // document.elementFromPoint. Neither pierces a shadow root by default (plain Elements don't
+  // even have elementFromPoint; Document's version returns the host). Shim Element so the engine
+  // resolves the real tile inside our shadow root.
+  const docElementFromPoint = Document.prototype.elementFromPoint;
+  if (!Element.prototype.elementFromPoint) {
+    Element.prototype.elementFromPoint = function (x, y) {
+      let node = docElementFromPoint.call(document, x, y);
+      while (node?.shadowRoot) {
+        const inner = node.shadowRoot.elementFromPoint(x, y);
+        if (!inner || inner === node) break;
+        node = inner;
+      }
+      return node;
+    };
+  }
+
   mount();
 }
 
