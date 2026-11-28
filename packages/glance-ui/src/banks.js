@@ -1,7 +1,6 @@
 // The overlay's banks of nine answers (from PR #9), in ring order. Each bank is read row by row:
-//   top row = positive (↑), middle = neutral (–), bottom = negative (↓). The row mark carries that meaning;
-//   colour does NOT (colour means feeling only). Tiles that ARE feelings name their feeling family and take
-//   its colour (see feelings.js).
+//   top row = positive (↑, green), middle = neutral (–, sand), bottom = negative (↓, red).
+//   The colours come from the feeling palette's pleasant ↔ unpleasant axis; the mark repeats the meaning.
 //
 // DRAFT WORDING from PR #9 — nobody who would use the board has reviewed it yet.
 
@@ -17,18 +16,18 @@ export const BANKS = [
   {
     id: "me", name: "Me", mode: "tell",
     tiles: [
-      { label: "I'm happy", family: "yellow" }, { label: "I'm okay", family: "green" }, "That helped",
-      "Give me a moment", { label: "I'm tired", family: "blue" }, "I'm confused",
-      "Something's wrong", { label: "I'm uncomfortable", family: "red" }, "Get me a person",
+      "I'm happy", "I'm okay", "That helped",
+      "Give me a moment", "I'm tired", "I'm confused",
+      "Something's wrong", "I'm uncomfortable", "Get me a person",
     ],
   },
 ];
 
-/** Normalises a tile to { label, family|null, row, tone }. */
+/** Normalises a tile to { label, row, tone }. */
 export const tileOf = (t, i) => {
   const o = typeof t === "string" ? { label: t } : t;
   const row = Math.floor(i / 3);
-  return { label: o.label, family: o.family ?? null, row, tone: ["up", "level", "down"][row] };
+  return { label: o.label, row, tone: ["up", "level", "down"][row] };
 };
 
 /**

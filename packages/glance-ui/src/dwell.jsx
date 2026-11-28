@@ -165,7 +165,8 @@ export function useDwellEngine(input, { dwell = true, rootRef } = {}) {
             hit = byCell(root(), cell);
           }
         } else {
-          const r = root();
+          // The document or ShadowRoot that holds the board: hit-testing pierces into the extension's shadow DOM.
+          const r = root().getRootNode?.() ?? document;
           const at = (r.elementFromPoint ? r : document).elementFromPoint(pt.x, pt.y);
           hit = at?.closest?.("[data-target]") ?? null;
         }

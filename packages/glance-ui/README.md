@@ -53,10 +53,10 @@ A 3 × 3 grid has nine cells, numbered in reading order:
 - **The primary action** (Do it, Send, Home) is always on the bottom row of full-screen decision screens.
 - When the overlay is hidden, only **•• Show** is left, in cell 7.
 
-## 3. Colour means feeling, and nothing else
+## 3. Colour comes from the mood model, and only from it
 
-- Navigation and answers are **paper** (`--paper #F2EFE8`, `--paper-2 #F8F6F1`) and **ink** (`--ink #141414`).
-- **Feelings take their family colour** (`feelings.js`). Hue is the quadrant of the mood model, and depth is intensity:
+- Navigation is **paper** (`--paper #F2EFE8`, `--paper-2 #F8F6F1`) and **ink** (`--ink #141414`). It never takes colour.
+- **Feelings** take their family colour (`feelings.js`). Hue is the quadrant of the mood model, and depth is intensity:
 
   | Colour | Feeling | Energy |
   |---|---|---|
@@ -65,8 +65,30 @@ A 3 × 3 grid has nine cells, numbered in reading order:
   | blue | unpleasant | low |
   | green | pleasant | low |
 
-  On the overlay, a tile is coloured only if it *is* a feeling (`{ label, family }` in `banks.js`).
-- Positive, neutral and negative are shown by **position and mark** (↑ top row, – middle row, ↓ bottom row), never by colour.
+- **Answer boards** (the overlay) colour each row by meaning. This uses the model's pleasant ↔ unpleasant axis:
+
+  | Row | Meaning | Mark | Colour (wash / looked at) |
+  |---|---|---|---|
+  | top | positive | ↑ | `--pos` green `#B2E3C3` / `#3DB46E` |
+  | middle | neutral | – | `--neu` sand `#E8DFCB` / `#C9BB9B` |
+  | bottom | negative | ↓ | `--neg` red `#F7B0A6` / `#EC5D4F` |
+
+  The mark repeats the meaning, so colour is never the only signal. Ink text on every one of these shades is at least 4.5:1.
+- Don't add colours outside these tokens.
+- **The gaze glow** (`--gaze-a` pink, `--gaze-b` lilac) is the one colour with no meaning. It only shows where you
+  are looking on the page. It blends with `multiply`, so it never lowers text contrast, and it fades out while you're
+  on a target, because the target then shows it.
+
+### The look: a stationery notebook
+
+| Element | Style | Token or class |
+|---|---|---|
+| Full-screen pages | Dot-grid notebook paper | `--dots`, in shell.css |
+| Targets | Paper cards that lift off the page | `--lift` |
+| Looked-at target | Registration corner marks (`.target::before`) | |
+| Long-blink / dwell progress | A ruler filling along the bottom edge (`.fill`) | |
+| •• command tabs | A strip of washi tape: square ends, slightly turned, faintly striped | |
+| Overlay tiles | Coloured paper in their row colour | |
 
 ## 4. Components
 

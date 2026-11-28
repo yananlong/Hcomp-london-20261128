@@ -1,25 +1,24 @@
-/* Overlay — frosted paper over a live website. Tokens come from glance.css. */
+/* Overlay — solid tiles over a live website. Tokens come from glance.css. */
 .glance-overlay {
   position: fixed; inset: 0; z-index: 2147483000; box-sizing: border-box;
   display: grid; grid-template-rows: 64px 1fr; gap: 12px; padding: 12px;
   font-family: "Inclusive Sans", system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased;
-  --gap: 12px; --radius: 22px;
-  --frost: rgba(248, 246, 241, .8);
+  --gap: 10px; --radius: 14px;
 }
 .glance-overlay.is-hidden { display: block; pointer-events: none; }
 .glance-overlay .light { position: fixed; }
 
 /* ---- top bar: mode · banks · what was asked or said ---- */
 .ov-bar {
-  display: flex; align-items: center; gap: 24px; padding: 0 22px; border-radius: 18px;
-  background: rgba(248, 246, 241, .9); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  box-shadow: 0 0 0 2px var(--rule-strong); animation: cellIn .5s var(--spring) backwards;
+  display: flex; align-items: center; gap: 24px; padding: 0 20px; border-radius: 14px;
+  background: var(--paper-2);
+  box-shadow: inset 0 0 0 1px var(--hair), var(--lift); animation: cellIn .5s var(--spring) backwards;
 }
 .ov-mode { font-size: 26px; font-weight: 500; letter-spacing: -0.03em; min-width: 120px; }
 .ov-bar.tell .ov-mode::before, .ov-bar.ask .ov-mode::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 12px; border-radius: 50%; background: var(--ink); vertical-align: middle; }
 .ov-bar.tell .ov-mode::before { background: transparent; box-shadow: inset 0 0 0 3px var(--ink); }
 .ov-banks { display: flex; gap: 6px; }
-.ov-banks span { padding: 6px 14px; border-radius: 10px; font-size: 19px; color: var(--ink-2); transition: background .25s, color .25s; }
+.ov-banks span { padding: 6px 12px; border-radius: 8px; font-size: 19px; color: var(--ink-2); transition: background .25s, color .25s; }
 .ov-banks span.on { background: var(--ink); color: var(--paper); }
 .ov-said { margin-left: auto; font-size: 20px; color: var(--ink-2); animation: crumbIn .45s var(--spring) backwards; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ov-said b { color: var(--ink); font-weight: 500; }
@@ -28,21 +27,25 @@
 .ov-board { min-height: 0; display: grid; }
 .ov-tile {
   display: grid; place-items: center; padding: 20px 20px 72px;
-  background: var(--frost); backdrop-filter: blur(16px) saturate(1.15); -webkit-backdrop-filter: blur(16px) saturate(1.15);
   transition: background .2s, box-shadow .2s, transform .45s var(--spring);
 }
 .ov-tile:not(.has-cmd) { padding-bottom: 20px; }
-.ov-tile[data-look] { background: var(--paper-2); box-shadow: inset 0 0 0 4px var(--ink); }
-/* Feeling tiles take their family's colour (and only they do). */
-.ov-tile.feel { background: color-mix(in srgb, var(--tile) 85%, transparent); box-shadow: none; }
-.ov-tile.feel[data-look] { background: var(--tile); box-shadow: inset 0 0 0 4px var(--ink); }
+/* Row = meaning: positive (↑, green), neutral (–, sand), negative (↓, red). Frosted wash; the tile you look at
+   turns solid in the stronger shade. The mark repeats the meaning, so colour is never the only signal. */
+.ov-tile.up { --tile: var(--pos); --tile-strong: var(--pos-strong); }
+.ov-tile.level { --tile: var(--neu); --tile-strong: var(--neu-strong); }
+.ov-tile.down { --tile: var(--neg); --tile-strong: var(--neg-strong); }
+/* Solid tiles (never translucent: the page must not show through text). Pale row colour at rest,
+   the strong shade + a 2px ink ring when looked at. */
+.ov-tile { background: var(--tile, var(--paper-2)); box-shadow: inset 0 0 0 1px var(--hair), var(--lift); }
+.ov-tile[data-look] { background: var(--tile-strong, var(--paper-2)); box-shadow: inset 0 0 0 2px var(--ink); }
 .ov-label { display: flex; align-items: center; gap: 14px; text-align: center; font-size: clamp(30px, 3.2vw, 50px); font-weight: 500; letter-spacing: -0.035em; line-height: 1.05; }
 .ov-mark { width: .7em; height: .7em; flex: none; }
 
 /* ---- hidden: only the Show tab, bottom-middle ---- */
 .ov-ghost { position: fixed; inset: 12px; pointer-events: none; }
 .ov-show { background: transparent !important; box-shadow: none !important; pointer-events: none; overflow: visible; }
-.ov-show .cmd { pointer-events: auto; height: 56px; padding: 0 22px; font-size: 24px; cursor: pointer; box-shadow: inset 0 0 0 2px var(--ink), 0 10px 30px rgba(20, 20, 20, .18); animation: pop .5s var(--spring); }
+.ov-show .cmd { pointer-events: auto; height: 52px; padding: 0 20px; font-size: 22px; cursor: pointer; background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--edge), 0 6px 20px rgba(20, 20, 20, .12); animation: pop .5s var(--spring); }
 .ov-show .fill { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
