@@ -5,7 +5,7 @@ import { Icon, Switch } from "./ui.jsx";
 export function Settings({ s, update, onClose, onReplay }) {
   const [d, setD] = useState(s);
   const set = (k) => (e) => setD({ ...d, [k]: e.target.type === "number" ? Number(e.target.value) : e.target.value });
-  const FIELDS = ["hKey", "mistralKey", "agentModel", "suggestModel", "maxSteps", "voice", "muted", "profile"];
+  const FIELDS = ["hKey", "mistralKey", "agentModel", "suggestModel", "maxSteps", "voice", "sttLang", "confirmVoice", "muted", "profile"];
   const save = async () => {
     const patch = Object.fromEntries(FIELDS.map((k) => [k, typeof d[k] === "string" && k.endsWith("Key") ? d[k].trim() : d[k]]));
     await update(patch);
@@ -32,6 +32,9 @@ export function Settings({ s, update, onClose, onReplay }) {
         <input id="s-m" className="input" type="password" autoComplete="off" value={d.mistralKey} onChange={set("mistralKey")} placeholder="console.mistral.ai → API keys" />
         <label className="field-label" htmlFor="s-v">Voxtral voice</label>
         <input id="s-v" className="input" value={d.voice} onChange={set("voice")} placeholder="gb_jane_neutral" />
+        <label className="field-label" htmlFor="s-l">Dictation language (blank = auto-detect)</label>
+        <input id="s-l" className="input" value={d.sttLang} onChange={set("sttLang")} placeholder="en" maxLength={5} />
+        <Switch title="Confirm spoken tasks" hint=" After a triple blink, read back what I heard and wait for a long-blink Yes / No" checked={d.confirmVoice} onChange={(v) => setD({ ...d, confirmVoice: v })} />
         <Switch title="Mute narration" hint=" Voice guidance during onboarding and runs" checked={d.muted} onChange={(v) => setD({ ...d, muted: v })} />
 
         <label className="field-label" htmlFor="s-p">About me (used to fill forms and write messages)</label>
