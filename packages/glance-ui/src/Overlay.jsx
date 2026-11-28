@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useDwellEngine } from "./dwell.jsx";
 import { Grid, Cell } from "./Grid.jsx";
 import { BANKS, COMMAND_CELLS, tileOf } from "./banks.js";
@@ -37,9 +37,22 @@ export const Overlay = forwardRef(function Overlay(
   const [bank, setBank] = useState(initialBank);
   const [hidden, setHidden] = useState(startHidden);
   const [said, setSaid] = useState(null);
+  const saidTimer = useRef(null);
+  const bankRef = useRef(initialBank);
   const lastTell = useRef(banks.findIndex((b) => b.mode === "tell"));
 
-  const go = (i) => { const n = (i + banks.length) % banks.length; if (banks[n].mode === "tell") lastTell.current = n; setBank(n); };
+  // The bar shows "You said <label>" only briefly: back to the question 2.5 s after an answer,
+  // and at once when the bank changes. The timeout is cleared on unmount.
+  const clearSaidTimer = () => { if (saidTimer.current) { clearTimeout(saidTimer.current); saidTimer.current = null; } };
+  useEffect(() => clearSaidTimer, []);
+
+  const go = (i) => {
+    const n = (i + banks.length) % banks.length;
+    if (n !== bankRef.current) { clearSaidTimer(); setSaid(null); }
+    bankRef.current = n;
+    if (banks[n].mode === "tell") lastTell.current = n;
+    setBank(n);
+  };
   const ask = () => { setHidden(false); go(banks.findIndex((b) => b.mode === "ask")); };
   const tell = () => { setHidden(false); go(lastTell.current); };
   const show = () => setHidden(false), hide = () => setHidden(true);
@@ -57,7 +70,12 @@ export const Overlay = forwardRef(function Overlay(
     [COMMAND_CELLS.hide]: { label: "Hide", run: hide },
     [COMMAND_CELLS.tell]: { label: "Tell", run: tell },
   };
-  const say = (t) => { setSaid(t.label); onSay?.({ bank: B.id, mode: B.mode, label: t.label }); };
+  const say = (t) => {
+    clearSaidTimer();
+    setSaid(t.label);
+    saidTimer.current = setTimeout(() => { saidTimer.current = null; setSaid(null); }, 2500);
+    onSay?.({ bank: B.id, mode: B.mode, label: t.label });
+  };
 
   return (
     <div ref={rootRef} className={`glance-overlay ${hidden ? "is-hidden" : ""}`}>

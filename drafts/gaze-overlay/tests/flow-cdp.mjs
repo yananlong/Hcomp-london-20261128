@@ -7,6 +7,8 @@
 // DOM under test: .glance-overlay (.is-hidden when hidden), tiles .ov-tile[data-cell], look =
 // [data-look], top bar .ov-bar with .ov-mode / .ov-banks span.on / .ov-said ("You said <label>"),
 // •• command tabs .cmd, and the hidden state's .ov-show .cmd ("Show").
+// .ov-said shows "You said <label>" for 2.5 s after an answer, then returns to the question; it is
+// cleared at once when the bank changes.
 //
 // How to run (needs Chrome or Edge):
 //   cd drafts/gaze-overlay
@@ -97,37 +99,48 @@ await click(cells[6]); await sleep(900); s = await state();
 check("12. a single click on bottom-left still chooses its tile (No)", s.said.includes("You said") && s.said.includes("No") && s.bankOn === "Answer", s.said);
 await sleep(1500);
 
+// ---- the bar returns to the question 2.5 s after an answer ------------------------------------------
+await sleep(600); s = await state();
+check("13. the bar returns to the question 2.5 s after an answer", !s.said.includes("You said") && s.said.endsWith("?"), s.said);
+
+// ---- changing the bank clears the answer at once ------------------------------------------------------
+await click(cells[1]); await sleep(400); s = await state();
+check("14. a fresh answer shows in the bar again", s.said.includes("You said") && s.said.includes("Yes, do it"), s.said);
+s = await dbl(5);
+check("15. changing the bank clears \"You said\" at once, back to the question", s.bankOn === "Steer" && !s.said.includes("You said") && s.said.endsWith("?"), s.said);
+await dbl(3); // back to the Answer bank
+
 // ---- hide / show -----------------------------------------------------------------------------------
 s = await dbl(7);
-check("13. bottom-middle ×2 hides the overlay; only the Show tab is left", s.hidden && s.tabs.includes("Show"), s);
+check("16. bottom-middle ×2 hides the overlay; only the Show tab is left", s.hidden && s.tabs.includes("Show"), s);
 s = await dblAt(cells[5]); // where the next-bank tile used to be
-check("14. while hidden, bank commands do nothing", s.hidden, s);
+check("17. while hidden, bank commands do nothing", s.hidden, s);
 await click(cells[1]); await sleep(900); s = await state();
-check("15. hidden tiles cannot be chosen", s.hidden && s.said === "", s.said);
+check("18. hidden tiles cannot be chosen", s.hidden && s.said === "", s.said);
 let showTab = await showTabCentre();
 await click(showTab, 2); await sleep(700); s = await state();
-check("16. double-clicking the Show tab brings the board back (once, not toggled twice), nothing new said", !s.hidden && s.bankOn === "Answer" && s.mode === "Asking" && s.said === "You said No", s);
+check("19. double-clicking the Show tab brings the board back (once, not toggled twice), bar back on the question", !s.hidden && s.bankOn === "Answer" && s.mode === "Asking" && !s.said.includes("You said") && s.said.endsWith("?"), s);
 s = await dbl(7);
-check("17. bottom-middle ×2 hides again", s.hidden, s);
+check("20. bottom-middle ×2 hides again", s.hidden, s);
 showTab = await showTabCentre();
 await click(showTab, 2); await sleep(700); s = await state();
-check("18. Show tab again → back where it was (Answer, asking)", !s.hidden && s.bankOn === "Answer" && s.mode === "Asking", s);
+check("21. Show tab again → back where it was (Answer, asking)", !s.hidden && s.bankOn === "Answer" && s.mode === "Asking", s);
 
 // ---- operator keys -----------------------------------------------------------------------------------
 const key = async (k) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, text: type === "keyDown" ? k : undefined }); await sleep(700); return state(); };
 s = await key("h");
-check("19. key H hides for the operator", s.hidden, s);
+check("22. key H hides for the operator", s.hidden, s);
 s = await key("h");
-check("20. key H shows again", !s.hidden && s.bankOn === "Answer", s);
+check("23. key H shows again", !s.hidden && s.bankOn === "Answer", s);
 s = await key("a");
-check("21. key A (assistant asks) → Answer bank (Asking)", s.bankOn === "Answer" && s.mode === "Asking", s);
+check("24. key A (assistant asks) → Answer bank (Asking)", s.bankOn === "Answer" && s.mode === "Asking", s);
 
 // ---- deep link ---------------------------------------------------------------------------------------
 await goto("&bank=me&hidden=1"); s = await state();
-check("22. ?bank=me&hidden=1 opens hidden", s.hidden, s);
+check("25. ?bank=me&hidden=1 opens hidden", s.hidden, s);
 showTab = await showTabCentre();
 await click(showTab, 2); await sleep(700); s = await state();
-check("23. …on the Me bank (shown via the Show tab)", !s.hidden && s.bankOn === "Me" && s.mode === "Telling", s);
+check("26. …on the Me bank (shown via the Show tab)", !s.hidden && s.bankOn === "Me" && s.mode === "Telling", s);
 
 console.log(fails ? `\n${fails} check(s) FAILED` : "\nAll checks passed");
 ws.close();
