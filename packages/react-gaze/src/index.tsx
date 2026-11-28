@@ -76,6 +76,10 @@ export interface UseGazeOptions {
   sound?: boolean;
   /** Fired on a long blink with the quadrant you were looking at just before closing your eyes. */
   onSelect?: (q: Quadrant) => void;
+  /** Fired when the eyes reopen after a short blink (one that did not reach `longBlinkMs`), with the cell you were
+   *  looking at just before it and how long the eyes were closed. Natural blinks fire it too: count them yourself
+   *  (two in quick succession, say) before acting. */
+  onBlink?: (q: Quadrant, ms: number) => void;
 }
 
 // ---- backend (main thread: MediaPipe cannot start inside an ES-module worker) ------------------------------------------------
@@ -144,6 +148,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const calibratedRef = useRef(false);
   const fitting = useRef(false);
   const onSelect = useRef(opts.onSelect); onSelect.current = opts.onSelect;
+  const onBlink = useRef(opts.onBlink); onBlink.current = opts.onBlink;
   const soundOn = useRef(true); soundOn.current = opts.sound ?? true;
   const longBlinkMs = useRef(opts.longBlinkMs ?? 400); longBlinkMs.current = opts.longBlinkMs ?? 400;
   const [grid, setGridState] = useState<GridSize>(opts.grid ?? 2);
@@ -204,6 +209,9 @@ export function useGaze(opts: UseGazeOptions = {}) {
           onSelect.current?.(bl.quad);
         }
       } else if (blink.current) {
+        // Eyes open again before the long blink fired: report it as a short blink (a lost face is not a blink).
+        const bl = blink.current;
+        if (r.face && r.open && !bl.fired && bl.quad !== null) onBlink.current?.(bl.quad, now - bl.since);
         blink.current = null; setBlinkProgress(0);
       }
     }

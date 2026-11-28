@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { FAMILIES, familyOf } from "./content.js";
+import { FAMILIES, familyOf } from "./feelings.js";
 import { useDwellEngine } from "./dwell.jsx";
 import { Grid, Cell, Panel, Back, Option, Primary, Icon } from "./Grid.jsx";
 
@@ -27,7 +27,7 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
   const [st, setSt] = useState(initial ?? HOME);
   const go = (patch) => setSt((s) => ({ ...s, ...patch }));
   const home = () => setSt(HOME);
-  useImperativeHandle(ref, () => ({ select: engine.selectCurrent, home }), []);
+  useImperativeHandle(ref, () => ({ select: engine.selectCurrent, command: engine.commandCurrent, home }), []);
 
   const enteredAt = useRef(performance.now());
   useEffect(() => { enteredAt.current = performance.now(); onEvent?.({ type: "screen", screen: st.screen }); }, [st.screen]);
@@ -83,7 +83,7 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
   }, [st.screen, draft?.text]);
 
   const feeling = st.feeling ?? null;
-  const Draft = ({ d }) => (d ? <>{d.before}{d.word && <mark style={{ background: feeling?.color, color: feeling?.text }}>{d.word}</mark>}{d.after}</> : "…");
+  const Draft = ({ d }) => (d ? <>{d.before}{d.word && <mark key={d.word} style={{ background: feeling?.color, color: feeling?.text }}>{d.word}</mark>}{d.after}</> : "…");
 
   // ---- screens -------------------------------------------------------------------------------------
   // Render helpers are called as functions (not <Components/>) so targets keep their DOM node across
@@ -116,7 +116,10 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
           const choose = s === "ask"
             ? () => go({ screen: "confirm", item: it })
             : () => go({ screen: "review", topic: it, feeling: null });
-          return <Option key={it.id} n={grid} cell={cell} label={it.label} detail={it.detail} onSelect={pick(it.label, choose)} />;
+          // Same double-blink cells as the overlay: bottom-left = Ask, bottom-right = Tell (3 × 3 only).
+          const cmd = grid === 3 && i + 1 === 6 ? { label: "Ask", run: pick("•• ask", () => go({ screen: "ask" })) }
+            : grid === 3 && i + 1 === 8 ? { label: "Tell", run: pick("•• tell", () => go({ screen: "tell" })) } : undefined;
+          return <Option key={it.id} n={grid} cell={cell} label={it.label} detail={it.detail} onSelect={pick(it.label, choose)} command={cmd} />;
         })}
       </Grid>
     );
@@ -159,7 +162,7 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
       <Grid n={2} label="Review your message">
         <Back n={2} onSelect={pick("back", () => go({ screen: "tell" }))} />
         <Panel n={2} cell="1" className="msg">
-          <p className="text"><Draft d={draft} /></p>
+          <p className="text" key={draft ? "d" : "wait"}><Draft d={draft} /></p>
           <div className={`wave ${speaking ? "on" : ""}`} aria-hidden="true"><i /><i /><i /><i /><i /></div>
         </Panel>
         <Cell n={2} cell="2" className={`feel-btn ${feeling ? "has" : ""}`} style={feeling ? { background: feeling.color, color: feeling.text } : undefined}
@@ -225,11 +228,11 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
       <header className="head">
         <div className="head-left">
           <div className="brand"><span className="eye" />glance</div>
-          {crumbs.filter(Boolean).length > 0 && <nav className="crumbs" aria-label="Where you are">{crumbs.filter(Boolean).map((c, i) => <span key={i}>{c}</span>)}</nav>}
+          {crumbs.filter(Boolean).length > 0 && <nav className="crumbs" aria-label="Where you are">{crumbs.filter(Boolean).map((c, i) => <span key={`${i}-${c}`}>{c}</span>)}</nav>}
         </div>
         {headerRight}
       </header>
-      <main className="body">{body}</main>
+      <main className="body" key={s === "shade" ? `shade-${st.family?.id}` : s}>{body}</main>
       <div ref={engine.lightRef} className="light" aria-hidden="true" />
     </div>
   );
