@@ -4,15 +4,34 @@ Use the web with your eyes, and say it in your own words.
 
 ![Glance answer board over a website](docs/readme/hero.png)
 
-## Why
+## Why we built it
 
-People with MND (motor neurone disease) lose the use of their hands and their voice, but they keep their eyes. Eye-gaze kit made for this is expensive. Glance needs only a webcam and a browser.
+Motor neurone disease takes away movement and, often, speech. The eyes keep working long after the hands and voice have gone.
 
-## What it does
+For many people with MND, the web is how life still gets done: shopping, booking, asking for help, staying in touch. But the tools that let you use a computer with your eyes cost thousands and are built for a desk setup, not for the websites you already use.
 
-- **Ask** — you request an action. The agent, called Holo, suggests what it can do on the page, you confirm one, and Holo carries it out with its progress visible.
-- **Tell** — you say something in your own words. The agent drafts it from facts on the page. You can add a feeling at the end if you want one; it is never asked up front.
-- The answer board floats over any website as a Chrome extension, so you can use it on the sites you already use.
+There is a second problem. When communication tools do help, they often speak *for* you: predicted sentences, suggested replies, words someone else chose. Losing your voice should not mean losing your own words.
+
+## How we approached it
+
+We didn't start from a feature list. We started from three questions.
+
+**What can an ordinary webcam really tell us?** Not a precise point: eyes drift, and webcams are imprecise. It can tell which ninth of the screen you are looking at, and when you blink, either slowly or twice. So everything in Glance sits on a 3 × 3 grid and uses three gestures: look, long blink, double blink. Nothing is smaller than a ninth of the screen.
+
+**What does someone actually need to do?** Two different things: get something done on a page, and say something to a person. So Glance has two halves, **Ask** and **Tell**, and you always know which one you are in.
+
+**Who stays in charge?** Always the person.
+- An agent can do the clicking for you, but it shows every step and stops the moment you say stop.
+- It can help with words, but only from facts on the page and choices you made. It never uses words you didn't pick.
+- A feeling can be added at the end of a message, but Glance never asks "how do you feel?" first.
+
+## What we made
+
+Glance is a board of nine large answers that floats over any website, as a Chrome extension. You only need a webcam.
+
+- **Ask:** tell the agent, Holo, what you need done on the page ("track my order", "start a return"). You confirm it, then watch it happen, step by step.
+- **Tell:** say what you mean, quickly ("Yes, do it", "Not that", "Get me a person"), or build a message from what is on the page, in your own words.
+- **Out of the way when you're reading:** a double blink hides the board, and another brings it back. Looking alone never does anything.
 
 ![The home screen: Ask or Tell](docs/readme/home-screen.png)
 
