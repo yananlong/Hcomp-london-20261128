@@ -18,7 +18,7 @@ function App() {
         <button onClick={() => setCal(true)} disabled={gaze.status === "idle" || gaze.status === "loading" || gaze.status === "error"}>Recalibrate</button>{" "}
         <button onClick={gaze.stop}>Stop</button>
       </p>
-      {result && <p>Last calibration: right corner {result.hits}/{result.total} ({result.quality})</p>}
+      {result && <p>Last calibration: right quadrant {result.hits}/{result.total} ({result.quality})</p>}
       <p>Look at a corner, then <b>close your eyes for about a second</b> to select it.</p>
       {gaze.calibrated && <p>Looking at: <b>{gaze.quadrant === null ? "–" : QUADRANT_NAMES[gaze.quadrant]}</b></p>}
       {log.length > 0 && <><b>Selected:</b><ol>{log.map((l, i) => <li key={i}>{l}</li>)}</ol></>}

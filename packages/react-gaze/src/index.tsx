@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GazeEngine, type StepOut } from "./engine";
+import { GazeEngine, type StepOut, type TargetFn } from "./engine";
 import { convertVideoFrameToImageData } from "./vendor/webeyetrack/utils/misc";
 import { OneEuro2D } from "./filter";
+import {
+  CALIBRATION_PLAN, CALIBRATION_POINTS, VALIDATION_POINTS, laggedTarget, median, quadrantOf, scoreValidation, stepEnd, stepStart,
+  type CalibrationQuality, type GazePoint, type PlanStep, type PointResult, type Quadrant,
+} from "./calibration";
 
 export type { StepOut } from "./engine";
 export { OneEuro2D } from "./filter";
+export { CALIBRATION_PLAN, CALIBRATION_POINTS, VALIDATION_POINTS, quadrantOf, scoreValidation } from "./calibration";
+export type { CalibrationQuality, GazePoint, PlanStep, PointResult, Quadrant } from "./calibration";
 
-export type GazePoint = { x: number; y: number }; // viewport fractions, origin top-left
 export type GazeStatus = "idle" | "loading" | "ready" | "tracking" | "error";
-export type CalibrationQuality = "good" | "ok" | "poor";
-/** Screen quadrant: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right. */
-export type Quadrant = 0 | 1 | 2 | 3;
 export const QUADRANT_NAMES = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
 export interface CalibrationResult {
   /** Held-out quadrant checks the tracker got right (out of `total`). */
@@ -20,7 +22,8 @@ export interface CalibrationResult {
   samples: number;
   /** Mean position error on the held-out checks, for information (we only need the quadrant). */
   errorPx: number;
-  perPoint: { target: GazePoint; quadrant: Quadrant; got: Quadrant | null; errorPx: number }[];
+  /** Per held-out check: where the dot was and where the tracker thought you looked (`gotPoint`). */
+  perPoint: PointResult[];
 }
 export type DistanceStatus = "no-face" | "too-close" | "in-range" | "too-far";
 export interface DistanceInfo {
@@ -34,7 +37,10 @@ export interface DistanceInfo {
 }
 /** Allowed deviation from the calibration distance (±). Before calibration, ±25% of 60 cm. */
 export const DISTANCE_TOLERANCE = 0.15;
-export type CalibrationPhase = "settle" | "capture" | "validate-settle" | "validate-capture" | "fitting";
+export type CalibrationPhase = "settle" | "capture" | "trace" | "travel" | "validate-settle" | "validate-capture" | "fitting";
+/** Extra detail for the calibration UI: which step of the journey, and where the dot is heading. */
+export interface CalibrationInfo { step: number; steps: number; to?: GazePoint; ms?: number }
+export type CalibrationShow = (target: GazePoint | null, phase: CalibrationPhase, info?: CalibrationInfo) => void;
 
 export interface SmoothingOptions {
   /** One Euro min cutoff (Hz). Lower = steadier at rest. Default 0.5. */
@@ -66,6 +72,8 @@ interface Backend {
   reset(): void;
   begin(x: number, y: number): void;
   end(): Promise<number>;
+  beginStream(fn: TargetFn): void;
+  endStream(): number;
   fit(): Promise<{ targets: number; samples: number }>;
   refine(x: number, y: number): void;
   dispose(): void;
@@ -84,6 +92,8 @@ async function createMainBackend(baseUrl: string): Promise<Backend> {
     reset: () => e.reset(),
     begin: (x, y) => e.beginCapture(x, y),
     end: async () => e.endCapture(),
+    beginStream: (fn) => e.beginStream(fn),
+    endStream: () => e.endStream(),
     fit: () => e.fit(),
     refine: (x, y) => { void e.refine(x, y); },
     dispose: () => {},
@@ -92,28 +102,14 @@ async function createMainBackend(baseUrl: string): Promise<Backend> {
 
 // ---- calibration layout -----------------------------------------------------------------------
 
-/** The four corners. Margins keep the targets on-screen. */
-export const CALIBRATION_POINTS: GazePoint[] = [
-  [0.08, 0.1], [0.92, 0.1], [0.92, 0.9], [0.08, 0.9],
-].map(([x, y]) => ({ x, y }));
-/** Held-out checks (not used for fitting): the centre of each quadrant, in an order that differs from fitting. */
-export const VALIDATION_POINTS: GazePoint[] = [
-  [0.75, 0.75], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75],
-].map(([x, y]) => ({ x, y }));
-
-/** Quadrant of a viewport-fraction point. `prev` adds hysteresis so the highlight doesn't flicker on the midlines. */
-export function quadrantOf(fx: number, fy: number, prev: Quadrant | null = null, h = 0.05): Quadrant {
-  const right = prev === null ? fx > 0.5 : prev % 2 === 1 ? fx > 0.5 - h : fx > 0.5 + h;
-  const bottom = prev === null ? fy > 0.5 : prev >= 2 ? fy > 0.5 - h : fy > 0.5 + h;
-  return ((bottom ? 2 : 0) + (right ? 1 : 0)) as Quadrant;
-}
-
-const SETTLE_MS = 850;
-const CAPTURE_MS = 1000;
+const SETTLE_MS = 700;
+const CAPTURE_MS = 900;
+const LEAD_MS = 500; // dot rests at the start of a line before it moves
+const HOP_MS = 450; // quick glide between steps that aren't joined
+const LAG_MS = 180; // eyes trail a moving dot by about this much
 const MIN_SAMPLES = 5;
 const MAX_EXTRA_MS = 2500;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const median = (a: number[]) => [...a].sort((p, q) => p - q)[Math.floor(a.length / 2)];
 
 // ---- hook -------------------------------------------------------------------------------------
 
@@ -264,11 +260,11 @@ export function useGaze(opts: UseGazeOptions = {}) {
     return false;
   }, []);
 
-  const captureAt = async (p: GazePoint, show: (t: GazePoint | null, ph: CalibrationPhase) => void, validate: boolean) => {
+  const captureAt = async (p: GazePoint, show: CalibrationShow, validate: boolean, info?: CalibrationInfo) => {
     const b = backend.current!;
-    show(p, validate ? "validate-settle" : "settle");
+    show(p, validate ? "validate-settle" : "settle", info);
     await sleep(SETTLE_MS);
-    show(p, validate ? "validate-capture" : "capture");
+    show(p, validate ? "validate-capture" : "capture", info);
     if (!validate) b.begin(p.x, p.y);
     const preds: [number, number][] = [];
     const t0 = performance.now(); let n = 0;
@@ -287,39 +283,55 @@ export function useGaze(opts: UseGazeOptions = {}) {
     return preds;
   };
 
+  /** Follow the dot along a line, labelling every frame with where the dot was LAG_MS ago. */
+  const traceLine = async (s: Extract<PlanStep, { kind: "path" }>, show: CalibrationShow, info: CalibrationInfo) => {
+    const b = backend.current!;
+    show(s.from, "settle", info);
+    await sleep(LEAD_MS);
+    show(s.from, "trace", { ...info, to: s.to, ms: s.ms });
+    const t0 = performance.now();
+    b.beginStream((now) => laggedTarget(s, now - t0, LAG_MS));
+    while (performance.now() - t0 < s.ms + LAG_MS) {
+      await sleep(40);
+      const r = raw.current;
+      if (r && r.open && r.distance > 0 && performance.now() - r.t < 300) distSamples.current.push(r.distance);
+    }
+    b.endStream();
+  };
+
   /**
-   * Full calibration: fit on CALIBRATION_POINTS (many frames each, outliers rejected),
-   * then measure error on held-out VALIDATION_POINTS. Resolves with the measured accuracy.
+   * Full calibration: a journey of points and lines (CALIBRATION_PLAN) fitted in one go, then
+   * measured on held-out VALIDATION_POINTS. Resolves with the measured accuracy.
    */
   const calibrate = useCallback(
-    async (show: (target: GazePoint | null, phase: CalibrationPhase) => void): Promise<CalibrationResult> => {
+    async (show: CalibrationShow): Promise<CalibrationResult> => {
       const b = backend.current;
       if (!b) throw new Error("Call start() before calibrate()");
       calibrating.current = true;
       try {
         b.reset(); calibratedRef.current = false; setCalibrated(false);
         distSamples.current = []; calDist.current = null;
-        for (const p of CALIBRATION_POINTS) await captureAt(p, show, false);
-        show(null, "fitting");
+        const steps = CALIBRATION_PLAN.length;
+        let at: GazePoint | null = null;
+        for (let i = 0; i < steps; i++) {
+          const st = CALIBRATION_PLAN[i], info = { step: i, steps };
+          const a = stepStart(st);
+          if (at && Math.hypot(at.x - a.x, at.y - a.y) > 1e-6) {
+            show(at, "travel", { ...info, to: a, ms: HOP_MS });
+            await sleep(HOP_MS);
+          }
+          if (st.kind === "point") await captureAt(st.at, show, false, info);
+          else await traceLine(st, show, info);
+          at = stepEnd(st);
+        }
+        show(null, "fitting", { step: steps, steps });
         const fit = await b.fit();
         filter.current.reset();
-        const perPoint: CalibrationResult["perPoint"] = [];
-        for (const p of VALIDATION_POINTS) {
-          const want = quadrantOf(p.x, p.y);
-          const preds = await captureAt(p, show, true);
-          if (preds.length < 3) { perPoint.push({ target: p, quadrant: want, got: null, errorPx: NaN }); continue; }
-          const gx = median(preds.map((q) => q[0])), gy = median(preds.map((q) => q[1]));
-          perPoint.push({
-            target: p, quadrant: want, got: quadrantOf(gx, gy),
-            errorPx: Math.hypot((gx - p.x) * innerWidth, (gy - p.y) * innerHeight),
-          });
-        }
-        show(null, "fitting");
-        const hits = perPoint.filter((q) => q.got === q.quadrant).length;
-        const ok = perPoint.filter((q) => Number.isFinite(q.errorPx));
-        const errorPx = ok.length ? ok.reduce((a, q) => a + q.errorPx, 0) / ok.length : Infinity;
-        const quality: CalibrationQuality = hits === perPoint.length ? "good" : hits >= perPoint.length - 1 ? "ok" : "poor";
-        const accepted = ok.length > 0;
+        const preds: [number, number][][] = [];
+        for (const p of VALIDATION_POINTS) preds.push(await captureAt(p, show, true, { step: steps, steps }));
+        show(null, "fitting", { step: steps, steps });
+        const sc = scoreValidation(VALIDATION_POINTS, preds, innerWidth, innerHeight);
+        const { hits, quality, errorPx, perPoint, accepted } = sc;
         if (distSamples.current.length) calDist.current = median(distSamples.current);
         distEma.current = 0;
         quadRef.current = null; quadHist.current = [];
@@ -362,12 +374,127 @@ const btn: React.CSSProperties = {
   background: "#1e293b", color: "#f1f5f9", cursor: "pointer", marginRight: 10,
 };
 
-/** Full-screen guided calibration with a pre-flight check, validation, and retry. Renders nothing until `active`. */
+const GREEN = "#22c55e", AMBER = "#f59e0b", SKY = "#38bdf8";
+const pct = (n: number) => `${n * 100}%`;
+const CSS = `
+@keyframes gazeShrink{from{transform:scale(1)}to{transform:scale(.3)}}
+@keyframes gazeDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes gazeFill{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes gazePulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.5);opacity:.4}}
+@media (prefers-reduced-motion: reduce){.gaze-anim{animation-duration:1ms !important}}
+`;
+
+/** The dot: glides to `info.to` over `info.ms` when the phase asks for it, otherwise sits at `t`. */
+function Dot({ t, to, ms, color, ring, captureMs, glow }: { t: GazePoint; to?: GazePoint; ms?: number; color: string; ring?: string; captureMs?: number; glow?: boolean }) {
+  const [pos, setPos] = useState(t);
+  useEffect(() => {
+    setPos(t);
+    if (!to) return;
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setPos(to)); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+  }, [t.x, t.y, to?.x, to?.y]);
+  const moving = !!to && pos === to;
+  return (
+    <div style={{
+      position: "absolute", left: pct(pos.x), top: pct(pos.y), width: 0, height: 0,
+      transition: moving ? `left ${ms}ms linear, top ${ms}ms linear` : "none",
+    }}>
+      {ring && <div className="gaze-anim" style={{
+        position: "absolute", width: 56, height: 56, margin: -28, borderRadius: "50%", border: `2px solid ${ring}`, opacity: 0.9,
+        animation: `gazeShrink ${SETTLE_MS}ms ease-out forwards`,
+      }} />}
+      {captureMs && (
+        <svg width={44} height={44} style={{ position: "absolute", left: -22, top: -22, transform: "rotate(-90deg)" }}>
+          <circle cx={22} cy={22} r={19} fill="none" stroke="rgba(148,163,184,.35)" strokeWidth={3} />
+          <circle className="gaze-anim" cx={22} cy={22} r={19} fill="none" stroke={GREEN} strokeWidth={3} strokeLinecap="round"
+            pathLength={1} strokeDasharray={1} style={{ animation: `gazeFill ${captureMs}ms linear forwards` }} />
+        </svg>
+      )}
+      <div style={{
+        position: "absolute", width: 18, height: 18, margin: -9, borderRadius: "50%", background: color,
+        boxShadow: glow ? `0 0 14px 2px ${color}` : "none", transition: "background .15s",
+      }} />
+    </div>
+  );
+}
+
+/** Faint route preview, completed legs in green, and the leg being traced drawing itself. */
+function Route({ plan, step, drawing }: { plan: PlanStep[]; step: number; drawing: boolean }) {
+  return (
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+      {plan.map((s, i) => {
+        const a = stepStart(s), b = stepEnd(s);
+        const done = i < step, now = i === step;
+        if (s.kind === "point") return null;
+        const common = { x1: a.x * 100, y1: a.y * 100, x2: b.x * 100, y2: b.y * 100, vectorEffect: "non-scaling-stroke" as const, strokeLinecap: "round" as const };
+        return (
+          <g key={i}>
+            <line {...common} stroke="rgba(148,163,184,.28)" strokeWidth={2} strokeDasharray="2 8" />
+            {(done || (now && drawing)) && (
+              <line {...common} className="gaze-anim" stroke={GREEN} strokeWidth={5} opacity={0.85} pathLength={1}
+                strokeDasharray={1} strokeDashoffset={done ? 0 : 1}
+                style={now && drawing ? { animation: `gazeDraw ${s.ms}ms linear forwards` } : undefined} />
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function captionFor(phase: CalibrationPhase, kind: PlanStep["kind"] | null): string {
+  if (phase.startsWith("validate")) return "Quick check: look at the blue dot";
+  if (phase === "fitting") return "Fitting…";
+  if (phase === "travel") return "Keep following the dot…";
+  if (phase === "trace") return "Follow the dot along the line";
+  if (phase === "capture") return "Hold your gaze right on it";
+  return kind === "path" ? "Get ready to follow the dot" : "Look at the dot";
+}
+
+/** Where the tracker thought you were looking at each check, against where the dot was, plus a live gaze point. */
+function ResultMap({ result, live }: { result: CalibrationResult; live: GazePoint | null }) {
+  return (
+    <div aria-hidden style={{ position: "absolute", inset: 0 }}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+        <line x1={50} y1={0} x2={50} y2={100} stroke="rgba(148,163,184,.25)" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="4 6" />
+        <line x1={0} y1={50} x2={100} y2={50} stroke="rgba(148,163,184,.25)" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="4 6" />
+        {result.perPoint.map((p, i) => p.gotPoint && (
+          <line key={i} x1={p.target.x * 100} y1={p.target.y * 100} x2={p.gotPoint.x * 100} y2={p.gotPoint.y * 100}
+            stroke={p.got === p.quadrant ? GREEN : "#f87171"} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        ))}
+      </svg>
+      {result.perPoint.map((p, i) => (
+        <div key={i}>
+          <div style={{ position: "absolute", left: pct(p.target.x), top: pct(p.target.y), width: 26, height: 26, margin: -13, borderRadius: "50%", border: `2px solid ${SKY}` }} />
+          {p.gotPoint && (
+            <div title="where the tracker thought you looked" style={{
+              position: "absolute", left: pct(p.gotPoint.x), top: pct(p.gotPoint.y), width: 14, height: 14, margin: -7, borderRadius: "50%",
+              background: p.got === p.quadrant ? GREEN : "#f87171",
+            }} />
+          )}
+        </div>
+      ))}
+      {live && (
+        <div style={{ position: "absolute", left: pct(live.x), top: pct(live.y), width: 0, height: 0, transition: "left .08s linear, top .08s linear" }}>
+          <div className="gaze-anim" style={{ position: "absolute", width: 34, height: 34, margin: -17, borderRadius: "50%", background: "rgba(250,204,21,.35)", animation: "gazePulse 1.4s ease-in-out infinite" }} />
+          <div style={{ position: "absolute", width: 14, height: 14, margin: -7, borderRadius: "50%", background: "#facc15", border: "2px solid #fff" }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Full-screen guided calibration: a pre-flight check, then a journey of dots and lines across the whole
+ * screen (the route is drawn up front and fills in green as you go), a few held-out checks, and a result
+ * screen that shows where the tracker thinks you are looking. Renders nothing until `active`.
+ */
 export function GazeCalibration({
   gaze, active, onDone,
-}: { gaze: Pick<ReturnType<typeof useGaze>, "calibrate" | "face" | "waitForFace">; active: boolean; onDone?: (r: CalibrationResult | null) => void }) {
+}: { gaze: Pick<ReturnType<typeof useGaze>, "calibrate" | "face" | "waitForFace"> & Partial<Pick<ReturnType<typeof useGaze>, "gaze">>; active: boolean; onDone?: (r: CalibrationResult | null) => void }) {
   const [step, setStep] = useState<Step>("intro");
-  const [target, setTarget] = useState<{ t: GazePoint | null; phase: CalibrationPhase }>({ t: null, phase: "settle" });
+  const [target, setTarget] = useState<{ t: GazePoint | null; phase: CalibrationPhase; info?: CalibrationInfo }>({ t: null, phase: "settle" });
   const [result, setResult] = useState<CalibrationResult | null>(null);
   const [err, setErr] = useState("");
   const [n, setN] = useState(0);
@@ -380,7 +507,7 @@ export function GazeCalibration({
     setStep("running");
     if (!(await gaze.waitForFace())) { setErr("I can't see your face — check the camera and lighting."); setStep("intro"); return; }
     try {
-      const r = await gaze.calibrate((t, phase) => { if (!live.current) return; setTarget({ t, phase }); if (phase === "settle") setN((x) => x + 1); });
+      const r = await gaze.calibrate((t, phase, info) => { if (!live.current) return; setTarget({ t, phase, info }); setN((x) => x + 1); });
       if (!live.current) return;
       setResult(r); setStep("result");
     } catch (e) { setErr((e as Error).message); setStep("intro"); }
@@ -402,7 +529,7 @@ export function GazeCalibration({
             <li>Sit comfortably with your face centred and keep your head fairly still.</li>
             <li>Light should fall on your face, not come from behind you.</li>
             <li><b>Glasses:</b> keep them on, tilt the screen slightly or move lights so you don’t see a reflection of the screen in the lenses.</li>
-            <li>Follow each dot with your eyes only: the four corners, then four quick checks (~15 s).</li>
+            <li>Follow the dot with your eyes only. It rests on a point, then travels along lines across the screen, and the route turns green as you go (about 40 s). Four quick checks finish it.</li>
           </ul>
           {tips.map(([ok, text], i) => <div key={i} style={{ color: ok ? "#86efac" : "#fcd34d" }}>{ok ? "✓" : "•"} {text}</div>)}
           {err && <p style={{ color: "#fca5a5" }}>{err}</p>}
@@ -416,16 +543,23 @@ export function GazeCalibration({
   }
   if (step === "result" && result) {
     const color = { good: "#86efac", ok: "#fcd34d", poor: "#fca5a5" }[result.quality];
+    const liveGaze = gaze.gaze ?? null;
     return (
-      <div style={overlay} role="dialog" aria-label="Calibration result">
-        <div style={{ maxWidth: 560, margin: "10vh auto", padding: 24 }}>
+      <div style={{ ...overlay, background: "rgba(15,23,42,.9)" }} role="dialog" aria-label="Calibration result">
+        <style>{CSS}</style>
+        <ResultMap result={result} live={liveGaze} />
+        <div style={{ position: "relative", maxWidth: 520, margin: "14vh auto 0", padding: 24, background: "rgba(15,23,42,.88)", borderRadius: 16, boxShadow: "0 8px 40px rgba(0,0,0,.45)" }}>
           <h2 style={{ marginTop: 0 }}>Calibration {result.quality === "poor" ? "needs another go" : "done"}</h2>
           <p style={{ color }}>
-            Picked the right corner {result.hits} of {result.total} times — <b>{result.quality}</b>
+            Picked the right quadrant {result.hits} of {result.total} times — <b>{result.quality}</b>
+            {Number.isFinite(result.errorPx) && <> · average miss about {Math.round(result.errorPx)} px</>}
           </p>
-          <p>Keep this distance while you use it: the bar at the top shows when you drift.</p>
+          <p style={{ fontSize: 14, opacity: 0.85, marginBottom: 6 }}>
+            <span style={{ color: SKY }}>○</span> where the check dot was · <span style={{ color: GREEN }}>●</span> where the tracker thought you looked · <span style={{ color: "#facc15" }}>●</span> <b>your gaze right now</b> — look around to try it.
+          </p>
+          <p style={{ fontSize: 14, opacity: 0.85, marginTop: 0 }}>Keep this distance while you use it: the bar at the top shows when you drift.</p>
           {result.quality === "poor" && <p>Try again with your head still, more even lighting, and no glare on your glasses.</p>}
-          <p>
+          <p style={{ marginBottom: 0 }}>
             <button style={{ ...btn, background: "#2563eb", borderColor: "#2563eb" }} onClick={() => onDone?.(result)}>{result.quality === "poor" ? "Use anyway" : "Done"}</button>
             <button style={btn} onClick={run}>Recalibrate</button>
           </p>
@@ -433,24 +567,36 @@ export function GazeCalibration({
       </div>
     );
   }
-  const validating = target.phase.startsWith("validate");
-  const capturing = target.phase.endsWith("capture");
+  const { phase, info, t } = target;
+  const validating = phase.startsWith("validate");
+  const cur = info ? CALIBRATION_PLAN[Math.min(info.step, CALIBRATION_PLAN.length - 1)] : null;
+  const progress = !info ? 0 : validating || phase === "fitting" ? 1 : (info.step + (phase === "trace" || phase === "capture" ? 0.5 : 0)) / info.steps;
+  const color = validating ? SKY : phase === "capture" ? GREEN : AMBER;
   return (
     <div style={overlay} role="dialog" aria-label="Eye tracking calibration in progress">
-      {target.t ? (
-        <div key={`${n}-${target.t.x}-${target.t.y}-${validating}`} style={{ position: "absolute", left: `${target.t.x * 100}%`, top: `${target.t.y * 100}%` }}>
-          <div style={{
-            position: "absolute", width: 56, height: 56, margin: -28, borderRadius: "50%",
-            border: `2px solid ${validating ? "#38bdf8" : "#f59e0b"}`, opacity: capturing ? 0 : 0.9,
-            animation: capturing ? undefined : `gazeShrink ${SETTLE_MS}ms ease-out forwards`,
-          }} />
-          <div style={{
-            position: "absolute", width: 18, height: 18, margin: -9, borderRadius: "50%",
-            background: capturing ? "#22c55e" : validating ? "#38bdf8" : "#f59e0b", transition: "background .15s",
-          }} />
-        </div>
+      <style>{CSS}</style>
+      {!validating && phase !== "fitting" && <Route plan={CALIBRATION_PLAN} step={info?.step ?? 0} drawing={phase === "trace"} />}
+      {/* Corner / point stops: faint until reached, green once done. */}
+      {!validating && phase !== "fitting" && CALIBRATION_PLAN.map((s, i) => s.kind === "point" && (
+        <div key={i} style={{
+          position: "absolute", left: pct(s.at.x), top: pct(s.at.y), width: 14, height: 14, margin: -7, borderRadius: "50%",
+          background: info && i < info.step ? GREEN : "rgba(148,163,184,.35)", transition: "background .3s",
+        }} />
+      ))}
+      {t ? (
+        <Dot
+          key={`${n}`} t={t} to={phase === "trace" || phase === "travel" ? info?.to : undefined} ms={info?.ms}
+          color={phase === "travel" ? "rgba(245,158,11,.6)" : color} glow={phase === "trace"}
+          ring={phase === "settle" || phase === "validate-settle" ? (validating ? SKY : AMBER) : undefined}
+          captureMs={phase === "capture" ? CAPTURE_MS : undefined}
+        />
       ) : <div style={{ textAlign: "center", marginTop: "45vh" }}>Fitting…</div>}
-      <style>{"@keyframes gazeShrink{from{transform:scale(1)}to{transform:scale(.3)}}"}</style>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 28, textAlign: "center", pointerEvents: "none" }}>
+        <div aria-live="polite" style={{ fontWeight: 600 }}>{captionFor(phase, cur?.kind ?? null)}</div>
+        <div style={{ margin: "10px auto 0", width: "min(320px, 70vw)", height: 6, borderRadius: 3, background: "rgba(148,163,184,.25)" }}>
+          <div style={{ width: `${Math.round(progress * 100)}%`, height: "100%", borderRadius: 3, background: validating ? SKY : GREEN, transition: "width .4s" }} />
+        </div>
+      </div>
     </div>
   );
 }
