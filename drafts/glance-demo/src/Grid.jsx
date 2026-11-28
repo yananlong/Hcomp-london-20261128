@@ -15,6 +15,7 @@ export function areaOf(cell, n) {
   return {
     gridRow: `${Math.min(...rows) + 1} / ${Math.max(...rows) + 2}`,
     gridColumn: `${Math.min(...cols) + 1} / ${Math.max(...cols) + 2}`,
+    "--i": Math.min(...rows) + Math.min(...cols), // diagonal index: cells enter in a wave from top-left
   };
 }
 

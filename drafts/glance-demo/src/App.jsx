@@ -133,7 +133,7 @@ export default function App() {
         </div>
       )}
 
-      {calPreview && <Calibration gaze={PREVIEW_GAZE} active preview={calPreview} lang={lang} onDone={() => {}} />}
+      {calPreview && <Calibration gaze={PREVIEW_GAZE} active preview={calPreview} lang={lang} setLang={setLang} onDone={() => {}} />}
       <Calibration gaze={gaze} active={cal} lang={lang} setLang={setLang} blinkRef={calBlinkRef}
         onDone={(r) => { setCal(false); if (r) { setCalResult(r); setMode("eyes"); setStarted(true); } }} />
 

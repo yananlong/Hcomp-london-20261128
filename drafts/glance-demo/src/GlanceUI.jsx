@@ -83,7 +83,7 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
   }, [st.screen, draft?.text]);
 
   const feeling = st.feeling ?? null;
-  const Draft = ({ d }) => (d ? <>{d.before}{d.word && <mark style={{ background: feeling?.color, color: feeling?.text }}>{d.word}</mark>}{d.after}</> : "…");
+  const Draft = ({ d }) => (d ? <>{d.before}{d.word && <mark key={d.word} style={{ background: feeling?.color, color: feeling?.text }}>{d.word}</mark>}{d.after}</> : "…");
 
   // ---- screens -------------------------------------------------------------------------------------
   // Render helpers are called as functions (not <Components/>) so targets keep their DOM node across
@@ -159,7 +159,7 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
       <Grid n={2} label="Review your message">
         <Back n={2} onSelect={pick("back", () => go({ screen: "tell" }))} />
         <Panel n={2} cell="1" className="msg">
-          <p className="text"><Draft d={draft} /></p>
+          <p className="text" key={draft ? "d" : "wait"}><Draft d={draft} /></p>
           <div className={`wave ${speaking ? "on" : ""}`} aria-hidden="true"><i /><i /><i /><i /><i /></div>
         </Panel>
         <Cell n={2} cell="2" className={`feel-btn ${feeling ? "has" : ""}`} style={feeling ? { background: feeling.color, color: feeling.text } : undefined}
@@ -225,11 +225,11 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
       <header className="head">
         <div className="head-left">
           <div className="brand"><span className="eye" />glance</div>
-          {crumbs.filter(Boolean).length > 0 && <nav className="crumbs" aria-label="Where you are">{crumbs.filter(Boolean).map((c, i) => <span key={i}>{c}</span>)}</nav>}
+          {crumbs.filter(Boolean).length > 0 && <nav className="crumbs" aria-label="Where you are">{crumbs.filter(Boolean).map((c, i) => <span key={`${i}-${c}`}>{c}</span>)}</nav>}
         </div>
         {headerRight}
       </header>
-      <main className="body">{body}</main>
+      <main className="body" key={s === "shade" ? `shade-${st.family?.id}` : s}>{body}</main>
       <div ref={engine.lightRef} className="light" aria-hidden="true" />
     </div>
   );
