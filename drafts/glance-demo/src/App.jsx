@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGaze } from "react-gaze-tracker";
-import { GlanceUI } from "./GlanceUI.jsx";
-import { createMockAgent, ACTIONS, TOPICS } from "./agent.js";
-import { FAMILIES } from "./content.js";
+import { GlanceUI, createMockAgent, createDoubleBlink, ACTIONS, TOPICS, FAMILIES } from "glance-ui";
 import { initialLang, saveLang } from "./i18n.js";
 import { Calibration, DistanceMeter, CAL_PREVIEW } from "./Calibration.jsx";
 
@@ -57,7 +55,9 @@ export default function App() {
   const calBlinkRef = useRef(null); // set by the calibration result screen: a long blink finishes it
   const [lang, setLangState] = useState(initialLang);
   const setLang = (l) => { setLangState(l); saveLang(l); };
+  const doubles = useMemo(() => createDoubleBlink(() => { if (input.current.mode === "eyes") uiRef.current?.command(); }), []);
   const gaze = useGaze({
+    onBlink: (q, ms) => doubles.blink(q, ms), // two short blinks = a double blink → the •• command on that cell
     onGaze: (p) => { gazeRef.current = { x: p.x, y: p.y, t: performance.now() }; },
     onSelect: (q) => {
       if (calBlinkRef.current) calBlinkRef.current(q);
@@ -133,7 +133,7 @@ export default function App() {
         </div>
       )}
 
-      {calPreview && <Calibration gaze={PREVIEW_GAZE} active preview={calPreview} lang={lang} onDone={() => {}} />}
+      {calPreview && <Calibration gaze={PREVIEW_GAZE} active preview={calPreview} lang={lang} setLang={setLang} onDone={() => {}} />}
       <Calibration gaze={gaze} active={cal} lang={lang} setLang={setLang} blinkRef={calBlinkRef}
         onDone={(r) => { setCal(false); if (r) { setCalResult(r); setMode("eyes"); setStarted(true); } }} />
 

@@ -5,7 +5,14 @@ import path from "node:path";
 export default defineConfig({
   plugins: [react()],
   // react-gaze-tracker has its own node_modules (it needs tfjs / mediapipe); make sure only one React is used.
-  resolve: { dedupe: ["react", "react-dom"] },
+  // glance-ui (the design system) is used straight from packages/glance-ui/src.
+  resolve: {
+    dedupe: ["react", "react-dom"],
+    alias: [
+      { find: /^glance-ui$/, replacement: path.resolve(import.meta.dirname, "../../packages/glance-ui/src/index.js") },
+      { find: /^glance-ui\/(.*)\.css$/, replacement: path.resolve(import.meta.dirname, "../../packages/glance-ui/src") + "/$1.css" },
+    ],
+  },
   // Reuse the BlazeGaze weights (web/model.json) that gaze-demo already ships.
   publicDir: path.resolve(import.meta.dirname, "../gaze-demo/public"),
   server: {

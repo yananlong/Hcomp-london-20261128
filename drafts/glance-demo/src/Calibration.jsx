@@ -72,6 +72,19 @@ const store = (k, d) => { try { const v = localStorage.getItem(k); return v === 
 const save = (k, v) => { try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* ignore */ } };
 const SIDE = 0.35; // "looking left / right" = gaze in the outer 35% of the screen width
 
+const ARROW_L = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>;
+const ARROW_R = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>;
+
+/** A large on/off row (the carer sets these with the mouse before calibrating). */
+function Toggle({ on, onChange, children }) {
+  return (
+    <button className={`cal-opt ${on ? "on" : ""}`} role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+      <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></i>
+      <span>{children}</span>
+    </button>
+  );
+}
+
 /** Stand-in states for ?cal=intro|route|result, so the calibration screens can be reviewed without a camera. */
 export const CAL_PREVIEW = {
   intro: { step: "intro" },
@@ -157,7 +170,7 @@ export function Calibration({ gaze, active, onDone, preview, lang = "en", setLan
           {setLang && (
             <div className="cal-langs" role="group" aria-label="Language">
               {Object.entries(LANGS).map(([k, l]) => (
-                <button key={k} className={k === lang ? "on" : ""} onClick={() => setLang(k)}>{l.name}</button>
+                <button key={k} className={`cal-lang ${k === lang ? "on" : ""}`} aria-pressed={k === lang} onClick={() => setLang(k)}>{l.name}</button>
               ))}
             </div>
           )}
@@ -170,8 +183,8 @@ export function Calibration({ gaze, active, onDone, preview, lang = "en", setLan
             </li>
           </ul>
           <div className="cal-opts">
-            <label><input type="checkbox" checked={voiceOn} onChange={(e) => { setVoiceOn(e.target.checked); save("glance-voice", e.target.checked); }} />{T.optVoice}</label>
-            <label><input type="checkbox" checked={blinkOn} onChange={(e) => { setBlinkOn(e.target.checked); save("glance-blinkfinish", e.target.checked); }} />{T.optBlink}</label>
+            <Toggle on={voiceOn} onChange={(v) => { setVoiceOn(v); save("glance-voice", v); }}>{T.optVoice}</Toggle>
+            <Toggle on={blinkOn} onChange={(v) => { setBlinkOn(v); save("glance-blinkfinish", v); }}>{T.optBlink}</Toggle>
           </div>
           {err && <p className="cal-err">{err}</p>}
           <div className="cal-actions">
@@ -206,17 +219,21 @@ export function Calibration({ gaze, active, onDone, preview, lang = "en", setLan
           ))}
           {live && <div className="res-live" style={{ left: pct(live.x), top: pct(live.y) }} />}
         </div>
+        {blinkOn && ["left", "right"].map((e) => (
+          <div key={e} className={`cal-edge ${e} ${side === e ? "on" : ""}`} aria-hidden="true">
+            <span className="cal-edge-arrow">{e === "left" ? ARROW_L : ARROW_R}</span>
+            <i style={{ height: `${side === e ? gaze.blinkProgress * 100 : 0}%` }} />
+          </div>
+        ))}
         <div className="cal-result">
           <h1>{title}</h1>
           <p>{T.right(result.hits, result.total)}</p>
-          {(voiceOn || blinkOn) && !preview && (
+          {(voiceOn || blinkOn) && (
             <p className="cal-hint">
-              <span>{blinkOn ? "◀" : ""}</span>
-              <span>{voiceOn && blinkOn ? T.hint : voiceOn ? T.hint.split(",")[0] : T.optBlink}{heard && voiceOn ? ` · “${heard.trim()}”` : ""}</span>
-              <span>{blinkOn ? "▶" : ""}</span>
+              {voiceOn && blinkOn ? T.hint : voiceOn ? T.hint.split(",")[0] : T.optBlink}
+              {heard && voiceOn && <span className="cal-heard">“{heard.trim()}”</span>}
             </p>
           )}
-          {blinkOn && !preview && <div className={`cal-blink ${side ? "on" : ""}`}><i style={{ width: `${side ? gaze.blinkProgress * 100 : 0}%` }} /></div>}
           <div className="cal-actions">
             <button className="target go" onClick={() => onDone?.(result)}>{result.quality === "poor" ? T.useAnyway : T.done}</button>
             <button className="target" onClick={run}>{T.again}</button>

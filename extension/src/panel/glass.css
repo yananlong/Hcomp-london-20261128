@@ -1,42 +1,30 @@
 /* Liquid glass: translucent, refractive layers floating over a living colour field.
    Every surface = blur + saturation boost + a bright specular rim + soft depth shadow. */
 :root {
-  color-scheme: light dark;
-  --ink: #15112e;
-  --ink-2: #4a4470;
-  --ink-3: #7a7499;
-  --accent: #6d4aff;
-  --accent-2: #12b5c4;
-  --ok: #12a865;
-  --warn: #e08a00;
-  --bad: #e5484d;
-  --glass: linear-gradient(140deg, rgba(255,255,255,.58), rgba(255,255,255,.22));
-  --glass-strong: linear-gradient(140deg, rgba(255,255,255,.78), rgba(255,255,255,.40));
-  --rim: rgba(255,255,255,.75);
-  --rim-low: rgba(255,255,255,.18);
-  --shadow: 0 1px 1px rgba(20,14,60,.06), 0 10px 30px rgba(40,24,120,.14);
-  --field-1: #c9b8ff; --field-2: #9ff0e6; --field-3: #ffc4e1; --field-4: #fff1c2;
-  --bg: #efeafc;
-  --blur: blur(26px) saturate(185%);
-  --r-lg: 26px; --r-md: 18px; --r-sm: 12px;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #f3f0ff; --ink-2: #c4bde6; --ink-3: #8f88b3;
-    --accent: #9b85ff; --accent-2: #3fd6e3;
-    --glass: linear-gradient(140deg, rgba(255,255,255,.14), rgba(255,255,255,.04));
-    --glass-strong: linear-gradient(140deg, rgba(255,255,255,.22), rgba(255,255,255,.08));
-    --rim: rgba(255,255,255,.28); --rim-low: rgba(255,255,255,.06);
-    --shadow: 0 1px 1px rgba(0,0,0,.3), 0 14px 40px rgba(0,0,0,.45);
-    --field-1: #3b1f9e; --field-2: #0b5d68; --field-3: #6e1f58; --field-4: #3a2d0a;
-    --bg: #0d0a1f;
-  }
+  /* Glance design system (packages/glance-ui/src/glance.css): paper + ink, hairlines, solid surfaces.
+     Colour is reserved for meaning: green = positive / yes, red = negative / no, sand = neutral. */
+  color-scheme: light;
+  --paper: #F2EFE8; --paper-2: #F8F6F1;
+  --ink: #141414; --ink-2: #3F3C38; --ink-3: #6B665F;
+  --text: #2B2926; --text-2: #5E5A54; --text-3: #8F8A82;
+  --accent: #141414; --accent-2: #5E5A54;
+  --ok: #3DB46E; --warn: #C9BB9B; --bad: #A72A22;
+  --pos: #B2E3C3; --pos-strong: #3DB46E; --neu: #E8DFCB; --neu-strong: #C9BB9B; --neg: #F7B0A6; --neg-strong: #EC5D4F;
+  --hair: rgba(20,20,20,.14); --edge: rgba(20,20,20,.32); --fill: rgba(20,20,20,.055);
+  --glass: var(--paper-2);
+  --glass-strong: #fff;
+  --rim: rgba(20,20,20,.14);
+  --rim-low: rgba(20,20,20,.14);
+  --shadow: 0 1px 2px rgba(20,20,20,.05);
+  --bg: var(--paper);
+  --blur: none;
+  --r-lg: 16px; --r-md: 12px; --r-sm: 8px;
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
-  font: 14px/1.45 ui-rounded, "SF Pro Rounded", "SF Pro Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 14px/1.45 "Inclusive Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--ink); background: var(--bg); overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
@@ -221,3 +209,44 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .sheet .glass { border-radius: 26px 26px 0 0; padding: 16px 14px 18px; max-height: 92%; overflow: auto; background: var(--glass-strong); }
 @keyframes fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+
+/* ---- Glance skin: solid paper surfaces, hairline strokes, ink for navigation ---- */
+.field { display: none; }
+.glass::before { display: none; }
+.glass { box-shadow: var(--shadow); }
+.bar { border-radius: var(--r-lg); }
+.icon-btn, .btn { box-shadow: var(--shadow); }
+.icon-btn:hover, .btn:hover, .tile:hover { transform: none; filter: none; background: #fff; }
+.icon-btn.on { background: var(--ink); color: var(--paper); }
+.btn.primary { color: var(--paper); background: var(--ink); border-color: var(--ink); box-shadow: none; }
+.btn.danger { color: #fff; background: var(--bad); border-color: var(--bad); }
+.seg .thumb { box-shadow: inset 0 0 0 1px var(--edge); background: #fff; }
+.switch input:checked { background: var(--ink); }
+.tile { box-shadow: inset 0 0 0 1px var(--edge), var(--shadow); background: var(--paper-2); }
+.tile .emo { filter: none; }
+.tile.looking { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink), 0 6px 18px -8px rgba(20,20,20,.25); }
+.tile.armed { background: var(--neu); box-shadow: inset 0 0 0 1.5px var(--ink), 0 6px 18px -8px rgba(20,20,20,.25); }
+.tile.running { background: var(--pos); box-shadow: inset 0 0 0 1.5px var(--pos-strong); }
+.chip.ok .led { background: var(--pos-strong); box-shadow: none; }
+.chip.warn .led { background: var(--neu-strong); box-shadow: none; }
+.chip.bad .led { background: var(--neg-strong); }
+.chip.live .led { background: var(--ink); }
+.meter { background: linear-gradient(90deg, var(--neg) 0%, var(--neu) 30%, var(--pos) 42% 58%, var(--neu) 70%, var(--neg) 100%); box-shadow: inset 0 0 0 1px var(--hair); }
+.meter .needle { width: 6px; height: 20px; margin-left: -3px; border-radius: 3px; background: var(--ink); border: 0; box-shadow: 0 0 0 2px var(--paper); }
+.timeline li { background: var(--fill); }
+.timeline li .ic { background: var(--text-3); }
+.timeline li.doing .ic { background: var(--ink); }
+.timeline li.done .ic { background: var(--pos-strong); }
+.timeline li.error .ic { background: var(--neg-strong); }
+.answer { background: var(--pos); } .answer.bad { background: var(--neg); }
+.confirm { background: var(--neu); box-shadow: inset 0 0 0 1px var(--edge); }
+.input, .textarea, .select { background: #fff; box-shadow: none; border-color: var(--edge); }
+.input:focus, .textarea:focus, .select:focus { border-color: var(--ink); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+.mic.rec { background: var(--neg-strong); color: #fff; }
+.steps i.on { background: var(--ink); }
+.hero .orb { background: var(--paper-2); box-shadow: inset 0 0 0 2px var(--ink); animation: none; }
+.hero .orb::after { background: var(--ink); box-shadow: none; width: 34px; height: 34px; margin: -17px; }
+.say { background: var(--fill); }
+.say .wave i { background: var(--ink); }
+.sheet { background: rgba(20,20,20,.25); }
+.sheet .glass { border-radius: 16px 16px 0 0; background: var(--paper-2); }

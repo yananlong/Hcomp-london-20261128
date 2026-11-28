@@ -80,6 +80,10 @@ export interface UseGazeOptions {
   onSelect?: (q: Quadrant) => void;
   /** Fired when three quick blinks are detected in a row (see `TripleBlinkDetector`). Only while calibrated. */
   onTripleBlink?: () => void;
+  /** Fired when the eyes reopen after a short blink (one that did not reach `longBlinkMs`), with the cell you were
+   *  looking at just before it and how long the eyes were closed. Natural blinks fire it too: count them yourself
+   *  (two in quick succession, say) before acting. */
+  onBlink?: (q: Quadrant, ms: number) => void;
 }
 
 // ---- backend (main thread: MediaPipe cannot start inside an ES-module worker) ------------------------------------------------
@@ -151,6 +155,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const onTriple = useRef(opts.onTripleBlink); onTriple.current = opts.onTripleBlink;
   const triple = useRef(new TripleBlinkDetector());
   const [blinkCount, setBlinkCount] = useState(0);
+  const onBlink = useRef(opts.onBlink); onBlink.current = opts.onBlink;
   const soundOn = useRef(true); soundOn.current = opts.sound ?? true;
   const longBlinkMs = useRef(opts.longBlinkMs ?? 400); longBlinkMs.current = opts.longBlinkMs ?? 400;
   const [grid, setGridState] = useState<GridSize>(opts.grid ?? 2);
@@ -218,6 +223,9 @@ export function useGaze(opts: UseGazeOptions = {}) {
           onSelect.current?.(bl.quad);
         }
       } else if (blink.current) {
+        // Eyes open again before the long blink fired: report it as a short blink (a lost face is not a blink).
+        const bl = blink.current;
+        if (r.face && r.open && !bl.fired && bl.quad !== null) onBlink.current?.(bl.quad, now - bl.since);
         blink.current = null; setBlinkProgress(0);
       }
     }
