@@ -32,10 +32,13 @@
   transition: background .2s, box-shadow .2s, transform .45s var(--spring);
 }
 .ov-tile:not(.has-cmd) { padding-bottom: 20px; }
-.ov-tile[data-look] { background: var(--paper-2); box-shadow: inset 0 0 0 4px var(--ink); }
-/* Feeling tiles take their family's colour (and only they do). */
-.ov-tile.feel { background: color-mix(in srgb, var(--tile) 85%, transparent); box-shadow: none; }
-.ov-tile.feel[data-look] { background: var(--tile); box-shadow: inset 0 0 0 4px var(--ink); }
+/* Row = meaning: positive (↑, green), neutral (–, sand), negative (↓, red). Frosted wash; the tile you look at
+   turns solid in the stronger shade. The mark repeats the meaning, so colour is never the only signal. */
+.ov-tile.up { --tile: var(--pos); --tile-strong: var(--pos-strong); }
+.ov-tile.level { --tile: var(--neu); --tile-strong: var(--neu-strong); }
+.ov-tile.down { --tile: var(--neg); --tile-strong: var(--neg-strong); }
+.ov-tile { background: color-mix(in srgb, var(--tile, var(--paper-2)) 86%, transparent); box-shadow: inset 0 0 0 2px rgba(20, 20, 20, .22); }
+.ov-tile[data-look] { background: var(--tile-strong, var(--paper-2)); box-shadow: inset 0 0 0 4px var(--ink); }
 .ov-label { display: flex; align-items: center; gap: 14px; text-align: center; font-size: clamp(30px, 3.2vw, 50px); font-weight: 500; letter-spacing: -0.035em; line-height: 1.05; }
 .ov-mark { width: .7em; height: .7em; flex: none; }
 

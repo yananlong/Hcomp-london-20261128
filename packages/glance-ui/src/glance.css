@@ -8,6 +8,11 @@
   --rule: rgba(20, 20, 20, .16);
   --rule-strong: rgba(20, 20, 20, .5);
   --bad: #A72A22;
+  /* Valence (the pleasant ↔ unpleasant axis of the mood model), for answer boards: row = meaning.
+     Drawn from the feeling palette: positive = green family, negative = red family, neutral = sand (no feeling). */
+  --pos: #B2E3C3; --pos-strong: #3DB46E;
+  --neu: #E8DFCB; --neu-strong: #C9BB9B;
+  --neg: #F7B0A6; --neg-strong: #EC5D4F;
   --radius: 28px;
   --gap: 24px;
   --head: 88px;
