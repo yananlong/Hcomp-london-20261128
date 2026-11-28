@@ -1,5 +1,5 @@
-// Feelings, grouped by the four quadrants of the circumplex model, which are also the four
-// quadrants of the screen (the tracker is reliable at quadrant level).
+// Feelings, grouped by the four quadrants of the circumplex model. The feeling map is always a
+// 2 × 2, so the mood model and the screen share the same four quadrants.
 //
 //   x: unpleasant → pleasant      y: more energy (top) → less energy (bottom)
 //
@@ -47,34 +47,5 @@ export const FAMILIES = [
   },
 ];
 
-// Demo facts. In the real flow these come from the retailer page via the agent.
-export const TOPICS = [
-  { id: "late", label: "Late delivery", fact: "7 days late" },
-  { id: "damaged", label: "Damaged item", fact: "Table lamp" },
-  { id: "both", label: "Both", fact: "Late and damaged" },
-];
-
-// Templates use only the facts above plus the chosen feeling. "{f}" marks the feeling word.
-const TEMPLATES = {
-  late: [
-    "My order KH-48213 arrived on 25 November, a week after the 18 November date I was given. I feel {f} about the delay. Please explain what happened.",
-    "Order KH-48213 was due on 18 November but only arrived on 25 November. I feel {f} about how late it was. Please let me know what went wrong.",
-  ],
-  damaged: [
-    "The Sage ceramic table lamp from order KH-48213 arrived damaged. I feel {f} about this. Please tell me how you will put it right.",
-    "My table lamp from order KH-48213 was damaged when it arrived. I feel {f}. Please let me know what you can do.",
-  ],
-  both: [
-    "My order KH-48213 arrived on 25 November, a week late, and the Sage ceramic table lamp inside was damaged. I feel {f} about both. Please explain what happened and how you will put it right.",
-    "Order KH-48213 was due on 18 November, arrived on 25 November, and the lamp was damaged. I feel {f}. Please let me know what you will do about it.",
-  ],
-};
-
-/** Returns the message split around the feeling word so the UI can highlight it. */
-export function compose(feeling, topicId, variant) {
-  const list = TEMPLATES[topicId];
-  const t = list[variant % list.length];
-  const [before, after] = t.split("{f}");
-  const word = feeling.toLowerCase();
-  return { before, word, after, text: before + word + after };
-}
+/** The family a word belongs to, or null. */
+export const familyOf = (word) => FAMILIES.find((f) => f.words.some((w) => w.word === word)) ?? null;
