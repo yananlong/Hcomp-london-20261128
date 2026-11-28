@@ -24,8 +24,9 @@ export const SCHEMA = (n) => ({
           anchor: { type: "string", description: "The visible text of the on-screen element this task starts from" },
           task: { type: "string", description: "Full instruction for a browser agent, concrete and achievable from this page" },
           steps: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 6, description: "Planned UI steps, 3-7 words each" },
+          questions: { type: "array", items: { type: "string" }, maxItems: 4, description: "Short clarifying questions to ask the user before acting (dates, budget, who, which one). Empty for simple one-step tasks." },
         },
-        required: ["emoji", "title", "detail", "anchor", "task", "steps"],
+        required: ["emoji", "title", "detail", "anchor", "task", "steps", "questions"],
       },
     },
   },
@@ -61,6 +62,7 @@ export function buildSuggestPrompt({ info, n, ideas = [], profile = "" }) {
       `- anchor: visible text of the element where the task starts.`,
       `- task: one or two sentences for the agent, the whole job end to end. If the answer is information, end with "and tell me".`,
       `- steps: 2-6 short planned UI steps.`,
+      `- questions: for open-ended goals (booking, buying, searching, messaging, forms) 2-4 short questions the agent should ask first, e.g. "Which dates?", "What budget?". Empty for simple tasks like going back or scrolling.`,
     ].join("\n"),
     `Safety: never pay, delete data, change account or security settings, or type passwords or card details. Before anything that books, buys, sends, posts or submits, the task must say "ask me before" that step. Sign-in walls: offer browsing that needs no account.`,
     `Page title: ${info.title || ""}\nURL: ${info.url || ""}`,
@@ -106,7 +108,7 @@ export function parseSuggestions(content, n, info = null) {
     .filter((a) => { const k = String(a.title).toLowerCase().replace(/\W+/g, " ").trim(); if (seen.has(k)) return false; seen.add(k); return true; })
     .map((a) => ({
       emoji: a.emoji || "✨", title: String(a.title).slice(0, 40), detail: String(a.detail || "").slice(0, 48),
-      anchor: String(a.anchor || "").slice(0, 80), task: String(a.task), steps: (a.steps || []).slice(0, 6).map(String),
+      anchor: String(a.anchor || "").slice(0, 80), task: String(a.task), steps: (a.steps || []).slice(0, 6).map(String), questions: (a.questions || []).slice(0, 4).map(String),
     }));
   // Rules the model sometimes breaks, enforced here: one cookie / consent tile at most, and no piling several
   // tiles onto the same anchor (that is how it invents goals on sparse pages).

@@ -34,8 +34,16 @@
 #grid{display:grid;gap:14px;padding:14px}
 .cell{position:relative;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:16px;
   opacity:0;transition:opacity .25s,box-shadow .2s,background .2s;border:0}
-#grid.show .cell{opacity:1;background:#F8F6F1;box-shadow:inset 0 0 0 1px rgba(20,20,20,.32),0 1px 2px rgba(20,20,20,.05)}
-#grid.show .cell.on{background:#fff;box-shadow:inset 0 0 0 2px #141414,0 6px 18px -8px rgba(20,20,20,.3)}
+#grid.show .cell{opacity:1;background:linear-gradient(155deg,rgba(255,255,255,.80),rgba(248,246,241,.66) 55%,rgba(240,236,228,.70));
+  -webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);
+  box-shadow:inset 0 0 0 1px rgba(20,20,20,.28),inset 0 1.5px 0 rgba(255,255,255,.85),inset 0 -10px 24px -14px rgba(255,255,255,.55),0 8px 24px -14px rgba(20,20,20,.35)}
+#grid.show .cell.on{background:linear-gradient(155deg,rgba(255,255,255,.92),rgba(255,255,255,.80));box-shadow:inset 0 0 0 2px #141414,inset 0 1.5px 0 rgba(255,255,255,.9),0 8px 22px -8px rgba(20,20,20,.35)}
+.cell .corner{position:absolute;width:20px;height:20px;border:0 solid rgba(20,20,20,.5);border-radius:3px;transition:border-color .2s,transform .2s}
+.cell .corner.tl{top:10px;left:10px;border-top-width:3px;border-left-width:3px;border-top-left-radius:8px}
+.cell .corner.tr{top:10px;right:10px;border-top-width:3px;border-right-width:3px;border-top-right-radius:8px}
+.cell .corner.bl{bottom:10px;left:10px;border-bottom-width:3px;border-left-width:3px;border-bottom-left-radius:8px}
+.cell .corner.br{bottom:10px;right:10px;border-bottom-width:3px;border-right-width:3px;border-bottom-right-radius:8px}
+.cell.on .corner{border-color:#141414;transform:scale(1.18)}
 #grid.show .cell.picked{background:linear-gradient(160deg,oklch(96.5% .03 155),oklch(86% .105 155));box-shadow:inset 0 0 0 3px #3DB46E}
 #grid.show .cell.armed{background:linear-gradient(160deg,oklch(97% .015 85),oklch(88.5% .045 85));box-shadow:inset 0 0 0 3px #141414}
 #grid.confirm .cell.yes{background:linear-gradient(160deg,oklch(99.4% .004 150) 15%,oklch(94.5% .045 155))}
@@ -45,7 +53,7 @@
 .cell .emo{font-size:clamp(28px,5vmin,64px);line-height:1}
 .cell .t{font-size:clamp(15px,2.3vmin,30px);font-weight:500;letter-spacing:-.02em;color:#141414}
 .cell .d{font-size:clamp(12px,1.5vmin,18px);color:#3F3C38;max-width:28ch}
-.cell .ring{position:absolute;top:14px;right:14px;width:34px;height:34px}
+.cell .ring{position:absolute;top:34px;right:34px;width:34px;height:34px}
 .cell .ring circle{fill:none;stroke-width:4}
 #gazept{position:fixed;width:30px;height:30px;margin:-15px;border-radius:50%;left:-100px;top:-100px;
   background:radial-gradient(circle,rgba(246,168,206,.7),rgba(188,166,242,.5) 55%,transparent 72%);transition:left .08s linear,top .08s linear}
@@ -166,7 +174,7 @@
         l = col === 0 ? { emoji: "✅", title: "Yes", detail: gridState.confirmText || "Go ahead" }
           : col === n - 1 ? { emoji: "✋", title: "No", detail: "Stop here" } : { emoji: "", title: "", detail: "" };
       }
-      c.innerHTML = `<div class="emo"></div><div class="t"></div><div class="d"></div>
+      c.innerHTML = `<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i><div class="emo"></div><div class="t"></div><div class="d"></div>
         <svg class="ring" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" stroke="rgba(20,20,20,.15)"/><circle class="p" cx="17" cy="17" r="14" stroke="#141414" stroke-dasharray="88" stroke-dashoffset="88" transform="rotate(-90 17 17)"/></svg>`;
       c.querySelector(".emo").textContent = l.emoji || "";
       c.querySelector(".t").textContent = l.title || (mode === "test" ? `Cell ${i + 1}` : "");
