@@ -18,7 +18,13 @@ The actions on the page are done by Holo, the web agent from H Company. You ask 
 
 ## The result
 
-Glance is a Chrome extension. Anyone with a laptop and a webcam can install it and use it on the websites they already use. A board of nine answers sits over the page. You can ask Holo to do something and watch it happen. You can tell people what you mean in your own words. A double blink hides the board when you want to read.
+Glance turns any laptop into a computer you can use with your eyes. It is a Chrome extension. Anyone with a webcam can install it in a minute and use it on the websites they already use. A board of nine answers sits over the page. You can ask Holo to do something and watch it happen. You can tell people what you mean in your own words. A double blink hides the board when you want to read.
+
+## The impact
+
+Eye-gaze control has been out of reach for most of the people who need it. Glance puts it on the laptop they already own. It costs nothing to install and works the day someone needs it instead of after a long wait for specialist equipment.
+
+Up to 5,000 adults live with MND in the UK at any one time. Many more lose movement or speech through stroke, cerebral palsy or spinal injury. For them the web becomes usable again. They can order the shopping, sort out a refund or message a friend without asking someone else to do it for them. And when they speak through Glance the words are their own.
 
 ![The home screen: Ask or Tell](docs/readme/home-screen.png)
 
