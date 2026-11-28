@@ -17,7 +17,7 @@ The first time you open the panel, onboarding walks you through these steps, wit
 
 1. **Keys**: paste an H Company key (platform.hcompany.ai → API keys) and a Mistral key (console.mistral.ai). Both are optional at first and stored only in `chrome.storage.local`.
 2. **Camera**: Chrome can't show a camera prompt inside a side panel, so a one-off tab asks for camera and microphone access. A distance meter then helps you sit about an arm's length from the screen.
-3. **Calibrate**: a dot rests in the corners and glides along the edges and diagonals of the web page (about 40 s), followed by four held-out checks. This is the same journey as the `drafts/gaze-demo` app on :5199.
+3. **Calibrate**: a black dot rests in the corners and glides along the edges and diagonals of the web page (about 40 s), followed by four held-out checks. This is the same journey as the `drafts/gaze-demo` app on :5199.
 4. **Test**: the grid appears on the page. Look at a tile and it lights up. A ~0.4 s long blink selects it.
 5. **Use**: in the panel, set **Eyes** to **Use**. Long-blink a tile to arm it (it's read aloud), then long-blink again to start the agent.
 
@@ -38,7 +38,7 @@ The first time you open the panel, onboarding walks you through these steps, wit
 
 Holo writes the suggestions live. These sites also have hand-written presets, which serve as hints for Holo and as a fallback without a key:
 
-- **booking.com**: find a hotel, book a flight (stops before payment), rent a car, filters…
+- **booking.com**: scripted flows for **Find a hotel**, **Book a flight** and **Rent a car**. The panel asks each detail itself, one chat bubble at a time with fixed options (or type/say your own), then the agent searches and asks again at the real forks (which hotel, which fare) and stops before payment. Onboarding ends with a Booking.com demo and a "Sign in with Google" helper (you type any password yourself).
 - **chess.com**: play the computer, open with e4 (a real drag), daily puzzle…
 - **web.whatsapp.com**: reply "On my way", send 👍, answer unread chats (each asks before sending)…
 - **encodeclub.com**: fill in the application form from your profile (asks before submitting)…

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SIGN_IN } from "../lib/flows.js";
 import { PRERENDERED } from "../lib/lines.js";
 import { Say, DistanceMeter, Segmented, GridGlyph } from "./ui.jsx";
 
@@ -9,14 +10,15 @@ export const DEMO_SITES = [
   { url: "https://www.encodeclub.com/", label: "📝 Encode Club" },
 ];
 
-const STEPS = ["welcome", "keys", "camera", "calibrate", "test", "done"];
+const STEPS = ["welcome", "keys", "camera", "calibrate", "test", "demo", "done"];
 
 const LINES = {
   welcome: PRERENDERED.welcome,
   keys: PRERENDERED.keys,
   camera: "Next, I need your camera. Video never leaves this computer: the eye tracker runs right here in the browser. Sit about an arm's length from the screen with your face in good light. The meter turns green when you're in range.",
-  calibrate: "Now let's calibrate on this page. A dot will rest in the corners and glide along the edges. Follow it with your eyes and keep your head still. It takes about forty seconds.",
+  calibrate: "Now let's calibrate on this page. A black dot will rest in the corners and glide along the edges. Follow it with your eyes and keep your head still. It takes about forty seconds.",
   test: "Let's test it. Look at any tile on the page and it lights up. To select it, close your eyes for about half a second, then open them.",
+  demo: "Now let's try it for real on Booking.com. Open it, and if you're not signed in I can start a Google sign-in for you. I never type your password: you do that part. Then pick Find a hotel, Book a flight or Rent a car, and answer my questions.",
   done: "You're all set. Choose four or nine actions. Look at one and do a long blink to pick it, then blink again to start. While an agent works, a long blink stops it.",
 };
 
@@ -101,6 +103,23 @@ export function Onboarding({ s, update, gaze, ctl }) {
         </>
       )}
 
+      {step === "demo" && (
+        <>
+          <h2>Try it on Booking.com</h2>
+          <p className="lead">Open Booking.com, sign in if you aren't already, then run a booking. I'll ask you each detail one by one, and stop before any payment.</p>
+          <div className="row" style={{ marginBottom: 8 }}>
+            <button className="btn primary" onClick={() => ctl.openSite("https://www.booking.com/")}>Open Booking.com</button>
+            <button className="btn" disabled={!ctl.pageOk || ctl.running} onClick={() => ctl.runAction(SIGN_IN)}>Sign in with Google</button>
+          </div>
+          <p className="muted">Sign-in opens Booking.com's Google button and lets you choose your account. Passwords and codes are always typed by you, never by the agent.</p>
+          {!s.hKey && <p className="err">Add your H Company key in Settings (⚙) to run the agent.</p>}
+          {ctl.runCard}
+          <div className="quickgo" style={{ marginTop: 8 }}>
+            {ctl.actions.filter((a) => a.flow).map((a) => <button key={a.title} className="btn small" disabled={ctl.running} onClick={() => ctl.runAction(a)}>{a.emoji} {a.title}</button>)}
+          </div>
+        </>
+      )}
+
       {step === "done" && (
         <div className="hero">
           <div className="orb" />
@@ -120,6 +139,7 @@ export function Onboarding({ s, update, gaze, ctl }) {
           {step === "camera" && <button className="btn primary" disabled={gaze.distance.status === "no-face"} onClick={next}>Continue</button>}
           {step === "calibrate" && <button className="btn primary" disabled={!ctl.calResult || ctl.calibrating} onClick={() => { ctl.setMode("test"); next(); }}>Continue</button>}
           {step === "test" && <button className="btn primary" onClick={next}>Looks good</button>}
+          {step === "demo" && <button className="btn primary" disabled={ctl.running} onClick={next}>Continue</button>}
           {step === "done" && <button className="btn primary" onClick={() => { ctl.setMode(gaze.calibrated ? "control" : "off"); update({ onboarded: true }); }}>Start using Glance</button>}
         </div>
       </div>
