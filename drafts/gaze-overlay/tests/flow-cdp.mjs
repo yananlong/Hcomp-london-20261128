@@ -4,9 +4,11 @@
 // Pointer positions come from the DOM (centre of [data-cell="N"]), never hard-coded.
 // It does NOT test the camera path: gaze accuracy and real blink detection need a person and a webcam.
 //
-// DOM under test: .glance-overlay (.is-hidden when hidden), tiles .ov-tile[data-cell], look =
-// [data-look], top bar .ov-bar with .ov-mode / .ov-banks span.on / .ov-said ("You said <label>"),
-// •• command tabs .cmd, and the hidden state's .ov-show .cmd ("Show").
+// DOM under test: .glance-overlay (.is-hidden when hidden), answer tiles .ov-tile[data-cell] around a
+// centre cell 4 that is a Panel (.ov-status, not a target), holding .ov-kicker ("Asking"/"Telling" + bank
+// name) and .ov-question, or .ov-said ("You said <label>"), which clears after 2.5 s or on bank change.
+// •• command tabs are the .cmd spans on command cells (label in aria-label), and the hidden state's
+// .ov-show .cmd ("Show").
 //
 // How to run (needs Chrome or Edge):
 //   cd drafts/gaze-overlay
@@ -39,25 +41,20 @@ const click = async ({ x, y }, count = 1) => {
   for (let n = 1; n <= count; n++) { await mouse("mousePressed", x, y, n); await mouse("mouseReleased", x, y, n); }
 };
 const centre = (cell) => ev(`(() => { const el = document.querySelector('.ov-tile[data-cell="${cell}"]'); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; })()`);
+const panelCentre = () => ev(`(() => { const el = document.querySelector('.ov-status'); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; })()`);
 const showTabCentre = () => ev(`(() => { const el = document.querySelector('.ov-show .cmd'); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; })()`);
-// The board re-mounts on bank changes, so a centre read can come back null; retry before giving up.
-const centreR = async (cell) => { for (let i = 0; i < 10; i++) { const p = await centre(cell); if (p) return p; await sleep(100); } return null; };
-const showTabCentreR = async () => { for (let i = 0; i < 10; i++) { const p = await ev(`(() => { const el = document.querySelector('.ov-show .cmd'); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; })()`); if (p) return p; await sleep(100); } return null; };
-const state = () => ev(`(() => { const r = document.querySelector('.glance-overlay'); if (!r) return null; const t = (s) => (s?.innerText ?? '').replace(/\\s+/g, ' ').trim();
+const state = () => ev(`(() => { const r = document.querySelector('.glance-overlay'); if (!r) return null; const t = (s) => (s?.innerText ?? '').replace(/\\\\s+/g, ' ').trim();
+  const k = document.querySelector('.ov-kicker'); const parts = [...(k?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim());
   return { hidden: r.classList.contains('is-hidden'),
     looked: [...r.querySelectorAll('[data-look]')].map((e) => e.dataset.cell).join(','),
-    mode: t(document.querySelector('.ov-mode')), bankOn: t(document.querySelector('.ov-banks span.on')),
+    mode: parts[0] ?? '', bank: parts[parts.length - 1] ?? '',
     said: t(document.querySelector('.ov-said')),
-    tabs: [...r.querySelectorAll('.cmd')].map((e) => t(e)).join(' | '),
+    question: t(document.querySelector('.ov-question')),
+    tabs: [...r.querySelectorAll('.cmd')].map((e) => (e.getAttribute('aria-label') ?? '').replace('Double blink: ', '')).join(' | '),
     first: t(document.querySelector('.ov-tile[data-cell="0"] .ov-label')) }; })()`);
 const goto = async (q = "") => { await send("Page.navigate", { url: `${base}/?panel=0${q}` }); await sleep(2200); };
-// A CDP double-click can be split into two single clicks on a loaded machine (the browser's own
-// double-click threshold); re-deliver the gesture if the expected effect did not land. The
-// assertions are unchanged — this only retries input delivery.
-const dbl = async (cell) => { const pt = await centreR(cell); if (pt) await click(pt, 2); await sleep(700); return state(); };
-const dblAt = async (pt) => { if (pt) await click(pt, 2); await sleep(700); return state(); };
-const dblUntil = async (cell, verify, tries = 3) => { let s = await dbl(cell); for (let i = 1; i < tries && !verify(s); i++) s = await dbl(cell); return s; };
-const clickUntil = async (cell, verify, tries = 3) => { let pt = await centreR(cell); if (pt) await click(pt); await sleep(700); let s = await state(); for (let i = 1; i < tries && !verify(s); i++) { pt = await centreR(cell); if (pt) await click(pt); await sleep(700); s = await state(); } return s; };
+const dbl = async (cell) => { await click(await centre(cell), 2); await sleep(700); return state(); };
+const dblAt = async (pt) => { await click(pt, 2); await sleep(700); return state(); };
 
 let fails = 0;
 const check = (name, ok, detail) => { if (!ok) fails++; console.log(`${ok ? "PASS" : "FAIL"}  ${name} — ${JSON.stringify(detail).slice(0, 150)}`); };
@@ -67,75 +64,87 @@ await goto();
 
 // ---- start state, looking ---------------------------------------------------------------------
 let s = await state();
-check("1. starts on the Answer bank, asking, visible, question in the bar", !s.hidden && s.mode === "Asking" && s.bankOn === "Answer" && s.first === "Yes" && s.said.endsWith("?"), s);
+check("1. starts on the Answer bank, asking, visible, question in the centre", !s.hidden && s.mode === "Asking" && s.bank === "Answer" && s.first === "Yes" && s.question.endsWith("?"), s);
 check("2. five command tabs: prev/next bank names, then Ask / Hide / Tell", s.tabs === "Me | Steer | Ask | Hide | Tell", s.tabs);
 
-const cells = []; for (let c = 0; c < 9; c++) cells.push(await centreR(c));
+const cells = []; for (let c = 0; c < 9; c++) cells.push(await centre(c));
 const lookedAt = [];
-for (let c = 0; c < 9; c++) { const pt = cells[c] ?? await centreR(c); await move(pt.x, pt.y); await sleep(80); lookedAt.push((await state()).looked); }
-check("3. hovering each ninth sets data-look on exactly that tile (hover = look)", lookedAt.join(" ") === "0 1 2 3 4 5 6 7 8", lookedAt);
+for (const c of [0, 1, 2, 3, 5, 6, 7, 8]) { await move(cells[c].x, cells[c].y); await sleep(80); lookedAt.push((await state()).looked); }
+check("3. hovering each of the eight tiles sets data-look on exactly that tile (hover = look)", lookedAt.join(" ") === "0 1 2 3 5 6 7 8", lookedAt);
 
-// ---- looking never chooses ---------------------------------------------------------------------
-{ const pt = cells[4] ?? await centreR(4); await move(pt.x, pt.y); } await sleep(3000); s = await state();
-check("4. resting the pointer 3 s on the centre tile says nothing", !s.said.includes("You said") && s.looked === "4", s.said);
+// ---- the centre cell is not a target --------------------------------------------------------------
+const centreIsTarget = await ev(`(() => { const r = document.querySelector('.glance-overlay'); return { tile: !!r.querySelector('.ov-tile[data-cell="4"]'), target: !!r.querySelector('[data-target][data-cell~="4"]') }; })()`);
+const pc = await panelCentre();
+await move(pc.x, pc.y); await sleep(3000); s = await state();
+check("4. cell 4 is the context panel, not a target: resting 3 s on it sets no data-look and says nothing", !centreIsTarget.tile && !centreIsTarget.target && s.looked === "" && !s.said.includes("You said"), { centreIsTarget, looked: s.looked, said: s.said });
 
 // ---- double-click: banks -------------------------------------------------------------------------
-s = await dblUntil(5, (x) => x.bankOn === "Steer");
-check("5. middle-right ×2 → next bank (Steer, telling); no tile was chosen", s.bankOn === "Steer" && s.mode === "Telling" && !s.said.includes("You said"), s);
-s = await dblUntil(5, (x) => x.bankOn === "Me");
-check("6. middle-right ×2 again → Me", s.bankOn === "Me" && s.mode === "Telling", s);
-s = await dblUntil(5, (x) => x.bankOn === "Answer");
-check("7. middle-right ×2 again → wraps to Answer (asking)", s.bankOn === "Answer" && s.mode === "Asking", s);
-s = await dblUntil(3, (x) => x.bankOn === "Me");
-check("8. middle-left ×2 → previous bank, wrapping left to Me", s.bankOn === "Me" && s.mode === "Telling", s);
+s = await dbl(5);
+check("5. middle-right ×2 → next bank (Steer, telling); no tile was chosen", s.bank === "Steer" && s.mode === "Telling" && !s.said.includes("You said"), s);
+s = await dbl(5);
+check("6. middle-right ×2 again → Me", s.bank === "Me" && s.mode === "Telling", s);
+s = await dbl(5);
+check("7. middle-right ×2 again → wraps to Answer (asking)", s.bank === "Answer" && s.mode === "Asking", s);
+s = await dbl(3);
+check("8. middle-left ×2 → previous bank, wrapping left to Me", s.bank === "Me" && s.mode === "Telling", s);
 
 // ---- double-click: asking / telling ---------------------------------------------------------------
-s = await dblUntil(6, (x) => x.bankOn === "Answer" && x.mode === "Asking");
-check("9. bottom-left ×2 → Answer bank (Asking)", s.bankOn === "Answer" && s.mode === "Asking", s);
-s = await dblUntil(8, (x) => x.bankOn === "Me" && x.mode === "Telling");
-check("10. bottom-right ×2 → the last telling bank (Me)", s.bankOn === "Me" && s.mode === "Telling", s);
+s = await dbl(6);
+check("9. bottom-left ×2 → Answer bank (Asking)", s.bank === "Answer" && s.mode === "Asking", s);
+s = await dbl(8);
+check("10. bottom-right ×2 → the last telling bank (Me)", s.bank === "Me" && s.mode === "Telling", s);
 
 // ---- click = choose -----------------------------------------------------------------------------
-await dblUntil(6, (x) => x.bankOn === "Answer" && x.mode === "Asking");
-s = await clickUntil(1, (x) => x.said.includes("You said"));
-check("11. a click chooses: the bar shows You said <label>", s.said.includes("You said") && s.said.includes("Yes, do it"), s.said);
+await dbl(6);
+await click(cells[1]); await sleep(400); s = await state();
+check("11. a click chooses: the centre shows You said <label>", s.said.includes("You said") && s.said.includes("Yes, do it"), s.said);
 
 // ---- a command cell still chooses on a single click ------------------------------------------------
-s = await clickUntil(6, (x) => x.said.includes("You said")); await sleep(900);
-check("12. a single click on bottom-left still chooses its tile (No)", s.said.includes("You said") && s.said.includes("No") && s.bankOn === "Answer", s.said);
-await sleep(1500);
+await click(cells[6]); await sleep(400); s = await state();
+check("12. a single click on bottom-left still chooses its tile (No)", s.said.includes("You said") && s.said.includes("No") && s.bank === "Answer", s.said);
+
+// ---- the centre returns to the question about 3 s after an answer ---------------------------------
+await sleep(2600); s = await state();
+check("13. about 3 s after an answer the centre is back on the question", !s.said.includes("You said") && s.question.endsWith("?"), { said: s.said, question: s.question });
+
+// ---- changing the bank clears the answer at once ------------------------------------------------------
+await click(cells[1]); await sleep(400); s = await state();
+check("14. a fresh answer shows in the centre again", s.said.includes("You said") && s.said.includes("Yes, do it"), s.said);
+s = await dbl(5);
+check("15. changing the bank clears \"You said\" at once, back to the question", s.bank === "Steer" && !s.said.includes("You said") && s.question !== "", { bank: s.bank, said: s.said, question: s.question });
+await dbl(3); // back to the Answer bank
 
 // ---- hide / show -----------------------------------------------------------------------------------
-s = await dblUntil(7, (x) => x.hidden);
-check("13. bottom-middle ×2 hides the overlay; only the Show tab is left", s.hidden && s.tabs.includes("Show"), s);
-s = await dblAt(await centreR(5)); // where the next-bank tile used to be
-check("14. while hidden, bank commands do nothing", s.hidden, s);
-s = await clickUntil(1, () => false, 1); await sleep(900); s = await state();
-check("15. hidden tiles cannot be chosen", s.hidden && s.said === "", s.said);
-let showTab = await showTabCentreR();
-if (showTab) await click(showTab, 2); await sleep(700); s = await state();
-check("16. double-clicking the Show tab brings the board back (once, not toggled twice), nothing new said", !s.hidden && s.bankOn === "Answer" && s.mode === "Asking" && s.said === "You said No", s);
-s = await dblUntil(7, (x) => x.hidden);
-check("17. bottom-middle ×2 hides again", s.hidden, s);
-showTab = await showTabCentreR();
-if (showTab) await click(showTab, 2); await sleep(700); s = await state();
-check("18. Show tab again → back where it was (Answer, asking)", !s.hidden && s.bankOn === "Answer" && s.mode === "Asking", s);
+s = await dbl(7);
+check("16. bottom-middle ×2 hides the overlay; only the Show tab is left", s.hidden && s.tabs.includes("Show"), s);
+s = await dblAt(cells[5]); // where the next-bank tile used to be
+check("17. while hidden, bank commands do nothing", s.hidden, s);
+await click(cells[1]); await sleep(900); s = await state();
+check("18. hidden tiles cannot be chosen", s.hidden && s.said === "", s.said);
+let showTab = await showTabCentre();
+await click(showTab, 2); await sleep(700); s = await state();
+check("19. double-clicking the Show tab brings the board back (once, not toggled twice), centre back on the question", !s.hidden && s.bank === "Answer" && s.mode === "Asking" && !s.said.includes("You said") && s.question.endsWith("?"), s);
+s = await dbl(7);
+check("20. bottom-middle ×2 hides again", s.hidden, s);
+showTab = await showTabCentre();
+await click(showTab, 2); await sleep(700); s = await state();
+check("21. Show tab again → back where it was (Answer, asking)", !s.hidden && s.bank === "Answer" && s.mode === "Asking", s);
 
 // ---- operator keys -----------------------------------------------------------------------------------
 const key = async (k) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, text: type === "keyDown" ? k : undefined }); await sleep(700); return state(); };
 s = await key("h");
-check("19. key H hides for the operator", s.hidden, s);
+check("22. key H hides for the operator", s.hidden, s);
 s = await key("h");
-check("20. key H shows again", !s.hidden && s.bankOn === "Answer", s);
+check("23. key H shows again", !s.hidden && s.bank === "Answer", s);
 s = await key("a");
-check("21. key A (assistant asks) → Answer bank (Asking)", s.bankOn === "Answer" && s.mode === "Asking", s);
+check("24. key A (assistant asks) → Answer bank (Asking)", s.bank === "Answer" && s.mode === "Asking", s);
 
 // ---- deep link ---------------------------------------------------------------------------------------
 await goto("&bank=me&hidden=1"); s = await state();
-check("22. ?bank=me&hidden=1 opens hidden", s.hidden, s);
-showTab = await showTabCentreR();
-if (showTab) await click(showTab, 2); await sleep(700); s = await state();
-check("23. …on the Me bank (shown via the Show tab)", !s.hidden && s.bankOn === "Me" && s.mode === "Telling", s);
+check("25. ?bank=me&hidden=1 opens hidden", s.hidden, s);
+showTab = await showTabCentre();
+await click(showTab, 2); await sleep(700); s = await state();
+check("26. …on the Me bank (shown via the Show tab)", !s.hidden && s.bank === "Me" && s.mode === "Telling", s);
 
 console.log(fails ? `\n${fails} check(s) FAILED` : "\nAll checks passed");
 ws.close();
