@@ -8,7 +8,7 @@ export const DEFAULTS = {
   suggestModel: "holo3-1-35b-a3b",
   ttsModel: "voxtral-mini-tts-3-0",
   sttModel: "voxtral-mini-transcribe-3",
-  voice: "gb_jane_neutral",
+  voice: "gb_oliver_neutral",
   sttLang: "en",
   confirmVoice: true,
   muted: false,

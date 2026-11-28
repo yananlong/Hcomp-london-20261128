@@ -31,7 +31,7 @@ export function Settings({ s, update, onClose, onReplay }) {
         <label className="field-label" htmlFor="s-m">Mistral API key (Voxtral)</label>
         <input id="s-m" className="input" type="password" autoComplete="off" value={d.mistralKey} onChange={set("mistralKey")} placeholder="console.mistral.ai → API keys" />
         <label className="field-label" htmlFor="s-v">Voxtral voice</label>
-        <input id="s-v" className="input" value={d.voice} onChange={set("voice")} placeholder="gb_jane_neutral" />
+        <input id="s-v" className="input" value={d.voice} onChange={set("voice")} placeholder="gb_oliver_neutral" />
         <label className="field-label" htmlFor="s-l">Dictation language (blank = auto-detect)</label>
         <input id="s-l" className="input" value={d.sttLang} onChange={set("sttLang")} placeholder="en" maxLength={5} />
         <Switch title="Confirm spoken tasks" hint=" After a triple blink, read back what I heard and wait for a long-blink Yes / No" checked={d.confirmVoice} onChange={(v) => setD({ ...d, confirmVoice: v })} />
