@@ -105,3 +105,25 @@ describe("scoreValidation", () => {
     expect(none.errorPx).toBe(Infinity);
   });
 });
+
+describe("3x3 grid", () => {
+  it("maps points to row-major cells", async () => {
+    const { cellOf, cellCentres } = await import("../src/calibration");
+    expect(cellOf(0.1, 0.1, 3)).toBe(0);
+    expect(cellOf(0.5, 0.5, 3)).toBe(4);
+    expect(cellOf(0.9, 0.9, 3)).toBe(8);
+    expect(cellCentres(3).map((p) => cellOf(p.x, p.y, 3))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+  it("sticks to the previous cell near a border", async () => {
+    const { cellOf } = await import("../src/calibration");
+    expect(cellOf(0.35, 0.5, 3, 3)).toBe(3); // was in the left cell: stays
+    expect(cellOf(0.35, 0.5, 3, null)).toBe(4); // no history: plain bucket
+    expect(cellOf(0.45, 0.5, 3, 3)).toBe(4); // clearly past the border: moves
+  });
+  it("gives the top row 40% of the height", async () => {
+    const { cellOf } = await import("../src/calibration");
+    expect(cellOf(0.5, 0.38, 3)).toBe(1);
+    expect(cellOf(0.5, 0.42, 3)).toBe(4);
+    expect(cellOf(0.5, 0.72, 3)).toBe(7);
+  });
+});

@@ -3,17 +3,22 @@ import { GazeEngine, type StepOut, type TargetFn } from "./engine";
 import { convertVideoFrameToImageData } from "./vendor/webeyetrack/utils/misc";
 import { OneEuro2D } from "./filter";
 import {
-  CALIBRATION_PLAN, CALIBRATION_POINTS, VALIDATION_POINTS, laggedTarget, median, quadrantOf, scoreValidation, stepEnd, stepStart,
-  type CalibrationQuality, type GazePoint, type PlanStep, type PointResult, type Quadrant,
+  CALIBRATION_PLAN, CALIBRATION_POINTS, VALIDATION_POINTS, laggedTarget, median, cellOf, axisEdges, quadrantOf, scoreValidation, stepEnd, stepStart,
+  type CalibrationQuality, type GazePoint, type PlanStep, type GridSize, type PointResult, type Quadrant,
 } from "./calibration";
 
 export type { StepOut } from "./engine";
 export { OneEuro2D } from "./filter";
-export { CALIBRATION_PLAN, CALIBRATION_POINTS, VALIDATION_POINTS, quadrantOf, scoreValidation } from "./calibration";
-export type { CalibrationQuality, GazePoint, PlanStep, PointResult, Quadrant } from "./calibration";
+export { CALIBRATION_PLAN, CALIBRATION_POINTS, VALIDATION_POINTS, cellOf, axisEdges, cellCentres, quadrantOf, scoreValidation } from "./calibration";
+export type { CalibrationQuality, GazePoint, PlanStep, PointResult, Quadrant, GridSize } from "./calibration";
 
 export type GazeStatus = "idle" | "loading" | "ready" | "tracking" | "error";
 export const QUADRANT_NAMES = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
+export const CELL_NAMES_3X3 = [
+  "top-left", "top", "top-right", "left", "centre", "right", "bottom-left", "bottom", "bottom-right",
+] as const;
+/** Human name of a cell in the given grid. */
+export const cellName = (i: number, grid: GridSize = 2): string => (grid === 3 ? CELL_NAMES_3X3 : QUADRANT_NAMES)[i] ?? String(i);
 export interface CalibrationResult {
   /** Held-out quadrant checks the tracker got right (out of `total`). */
   hits: number;
@@ -61,6 +66,8 @@ export interface UseGazeOptions {
   clickRefine?: boolean;
   /** Eyes closed this long (ms) counts as a select. Natural blinks are < 400 ms. Default 500. */
   longBlinkMs?: number;
+  /** Initial screen grid: 2 (four quadrants, default) or 3 (nine cells). Switch later with `setGrid`. */
+  grid?: GridSize;
   /** Fired on a long blink with the quadrant you were looking at just before closing your eyes. */
   onSelect?: (q: Quadrant) => void;
 }
@@ -132,6 +139,8 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const fitting = useRef(false);
   const onSelect = useRef(opts.onSelect); onSelect.current = opts.onSelect;
   const longBlinkMs = useRef(opts.longBlinkMs ?? 500); longBlinkMs.current = opts.longBlinkMs ?? 500;
+  const [grid, setGridState] = useState<GridSize>(opts.grid ?? 2);
+  const gridRef = useRef<GridSize>(grid);
   const quadRef = useRef<Quadrant | null>(null);
   const quadHist = useRef<{ t: number; q: Quadrant }[]>([]);
   const blink = useRef<{ since: number; last: number; quad: Quadrant | null; fired: boolean } | null>(null);
@@ -200,7 +209,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
     f.deadzone = o.deadzonePx ?? 22;
     const [sx, sy] = f.filter(px, py, r.timestamp * 1000 || performance.now());
     setGaze({ x: sx / innerWidth, y: sy / innerHeight });
-    const q = quadrantOf(sx / innerWidth, sy / innerHeight, quadRef.current);
+    const q = cellOf(sx / innerWidth, sy / innerHeight, gridRef.current, quadRef.current);
     quadHist.current.push({ t: now, q });
     while (quadHist.current.length && quadHist.current[0].t < now - 1500) quadHist.current.shift();
     if (q !== quadRef.current) { quadRef.current = q; setQuadrant(q); }
@@ -361,6 +370,12 @@ export function useGaze(opts: UseGazeOptions = {}) {
     return () => removeEventListener("click", h);
   }, [clickRefine]);
 
+  const setGrid = useCallback((g: GridSize) => {
+    gridRef.current = g; setGridState(g);
+    quadRef.current = null; quadHist.current = []; blink.current = null;
+    setQuadrant(null); setBlinkProgress(0); setSelected(null);
+  }, []);
+
   const stop = useCallback(() => {
     stopInternal();
     setStatus("idle"); setGaze(null); setCalibrated(false); calibratedRef.current = false; raw.current = null;
@@ -370,7 +385,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
   }, []);
   useEffect(() => stop, [stop]);
 
-  return { status, progress, error, gaze, face, calibrated, quadrant, blinkProgress, selected, distance, start, calibrate, waitForFace, stop };
+  return { status, progress, error, gaze, face, calibrated, quadrant, grid, setGrid, blinkProgress, selected, distance, start, calibrate, waitForFace, stop };
 }
 
 // ---- calibration UI ---------------------------------------------------------------------------
@@ -661,32 +676,32 @@ export function DistanceTuner({ gaze }: { gaze: Pick<ReturnType<typeof useGaze>,
   );
 }
 
-const Q_POS: React.CSSProperties[] = [
-  { left: 0, top: 0 }, { right: 0, top: 0 }, { left: 0, bottom: 0 }, { right: 0, bottom: 0 },
-];
-
 /**
  * Highlights the quadrant you are looking at. Closing your eyes for `longBlinkMs` fills it and
  * selects it (a green flash). Non-interactive overlay (pointer-events: none).
  */
 export function GazeQuadrants({
-  gaze, labels = ["Top left", "Top right", "Bottom left", "Bottom right"], enabled = true,
-}: { gaze: Pick<ReturnType<typeof useGaze>, "quadrant" | "blinkProgress" | "selected" | "calibrated">; labels?: string[]; enabled?: boolean }) {
+  gaze, labels, enabled = true,
+}: { gaze: Pick<ReturnType<typeof useGaze>, "quadrant" | "blinkProgress" | "selected" | "calibrated"> & { grid?: GridSize }; labels?: string[]; enabled?: boolean }) {
   if (!enabled || !gaze.calibrated) return null;
+  const n: GridSize = gaze.grid ?? 2;
+  const cells = Array.from({ length: n * n }, (_, i) => i);
+  const ex = axisEdges(n, "x"), ey = axisEdges(n, "y");
+  const text = (q: number) => labels?.[q] ?? cellName(q, n).replace(/^./, (c) => c.toUpperCase()).replace("-", " ");
   return (
     <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 2147483000, pointerEvents: "none" }}>
-      {([0, 1, 2, 3] as Quadrant[]).map((q) => {
+      {cells.map((q) => {
         const active = gaze.quadrant === q;
         const sel = gaze.selected?.quadrant === q ? gaze.selected.at : 0;
         return (
           <div key={q} style={{
-            position: "absolute", width: "50%", height: "50%", boxSizing: "border-box", ...Q_POS[q],
+            position: "absolute", left: `${ex[q % n] * 100}%`, width: `${(ex[q % n + 1] - ex[q % n]) * 100}%`, top: `${ey[Math.floor(q / n)] * 100}%`, height: `${(ey[Math.floor(q / n) + 1] - ey[Math.floor(q / n)]) * 100}%`, boxSizing: "border-box",
             background: active ? "rgba(37,99,235,.16)" : "transparent",
             border: active ? "4px solid rgba(37,99,235,.9)" : "4px solid transparent",
             transition: "background .12s, border-color .12s", display: "flex", alignItems: "center", justifyContent: "center",
-            font: "600 28px system-ui, sans-serif", color: active ? "#1e3a8a" : "transparent",
+            font: `600 ${n === 3 ? 20 : 28}px system-ui, sans-serif`, color: active ? "#1e3a8a" : "transparent",
           }}>
-            {labels[q]}
+            {text(q)}
             {active && gaze.blinkProgress > 0 && (
               <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${gaze.blinkProgress * 100}%`, background: "rgba(34,197,94,.35)" }} />
             )}

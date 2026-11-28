@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useGaze, GazeCalibration, GazeQuadrants, DistanceTuner, QUADRANT_NAMES } from "react-gaze-tracker";
+import { useGaze, GazeCalibration, GazeQuadrants, DistanceTuner, cellName } from "react-gaze-tracker";
 
 function App() {
   const [log, setLog] = useState([]);
-  const gaze = useGaze({ onSelect: (q) => setLog((l) => [QUADRANT_NAMES[q], ...l].slice(0, 5)) });
+  const gridRef = useRef(2);
+  const gaze = useGaze({ onSelect: (q) => setLog((l) => [cellName(q, gridRef.current), ...l].slice(0, 5)) });
+  gridRef.current = gaze.grid;
   const [cal, setCal] = useState(false);
   const [result, setResult] = useState(null);
   const begin = async () => { await gaze.start(); setCal(true); };
@@ -16,11 +18,12 @@ function App() {
       <p>
         <button onClick={begin} disabled={gaze.status === "loading"}>Start &amp; calibrate</button>{" "}
         <button onClick={() => setCal(true)} disabled={gaze.status === "idle" || gaze.status === "loading" || gaze.status === "error"}>Recalibrate</button>{" "}
-        <button onClick={gaze.stop}>Stop</button>
+        <button onClick={gaze.stop}>Stop</button>{" "}
+        <button onClick={() => gaze.setGrid(gaze.grid === 2 ? 3 : 2)}>Grid: {gaze.grid}×{gaze.grid} (switch to {gaze.grid === 2 ? "3×3" : "2×2"})</button>
       </p>
       {result && <p>Last calibration: right quadrant {result.hits}/{result.total} ({result.quality})</p>}
-      <p>Look at a corner, then <b>close your eyes for about a second</b> to select it.</p>
-      {gaze.calibrated && <p>Looking at: <b>{gaze.quadrant === null ? "–" : QUADRANT_NAMES[gaze.quadrant]}</b></p>}
+      <p>Look at a cell, then <b>close your eyes for about a second</b> to select it.</p>
+      {gaze.calibrated && <p>Looking at: <b>{gaze.quadrant === null ? "–" : cellName(gaze.quadrant, gaze.grid)}</b></p>}
       {log.length > 0 && <><b>Selected:</b><ol>{log.map((l, i) => <li key={i}>{l}</li>)}</ol></>}
       <GazeQuadrants gaze={gaze} />
       <GazeCalibration gaze={gaze} active={cal} onDone={(r) => { setCal(false); if (r) setResult(r); }} />

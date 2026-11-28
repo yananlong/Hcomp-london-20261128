@@ -1,8 +1,10 @@
 // Pure calibration logic (no React, no TensorFlow) so it can be unit-tested in isolation.
 
 export type GazePoint = { x: number; y: number }; // viewport fractions, origin top-left
-/** Screen quadrant: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right. */
-export type Quadrant = 0 | 1 | 2 | 3;
+/** Grid size: 2 = four quadrants, 3 = nine cells. */
+export type GridSize = 2 | 3;
+/** Cell index, row-major. In a 2x2 grid: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right. In 3x3: 0..8. */
+export type Quadrant = number;
 export type CalibrationQuality = "good" | "ok" | "poor";
 
 /** One stop on the calibration journey: hold on a point, or follow the dot along a line. */
@@ -71,12 +73,40 @@ export function planDurationMs(plan: PlanStep[], o: { settle: number; capture: n
   return t;
 }
 
-/** Quadrant of a viewport-fraction point. `prev` adds hysteresis so the highlight doesn't flicker on the midlines. */
-export function quadrantOf(fx: number, fy: number, prev: Quadrant | null = null, h = 0.05): Quadrant {
-  const right = prev === null ? fx > 0.5 : prev % 2 === 1 ? fx > 0.5 - h : fx > 0.5 + h;
-  const bottom = prev === null ? fy > 0.5 : prev >= 2 ? fy > 0.5 - h : fy > 0.5 + h;
-  return ((bottom ? 2 : 0) + (right ? 1 : 0)) as Quadrant;
+/** Cell edges along one axis (fractions 0..1). Uniform, except the 3x3 rows: the top row is taller (40%)
+ *  because gaze estimates sag downward and looking up is harder, so the top third was hard to hit. */
+export const axisEdges = (n: GridSize, axis: "x" | "y"): number[] =>
+  n === 3 && axis === "y" ? [0, 0.4, 0.7, 1] : Array.from({ length: n + 1 }, (_, i) => i / n);
+
+/** Index along one axis, sticking to `prev` while within `h` of its edges so the highlight doesn't flicker. */
+function axisIndex(f: number, e: number[], prev: number | null, h: number): number {
+  const n = e.length - 1;
+  if (prev !== null && f >= e[prev] - h && f <= e[prev + 1] + h) return prev;
+  let i = 0;
+  while (i < n - 1 && f >= e[i + 1]) i++;
+  return i;
 }
+
+/** Cell of an n x n grid for a viewport-fraction point (row-major). `prev` adds hysteresis on the cell borders. */
+export function cellOf(fx: number, fy: number, n: GridSize = 2, prev: Quadrant | null = null, h = 0.05): Quadrant {
+  const col = axisIndex(fx, axisEdges(n, "x"), prev === null ? null : prev % n, h);
+  const row = axisIndex(fy, axisEdges(n, "y"), prev === null ? null : Math.floor(prev / n), h);
+  return row * n + col;
+}
+
+/** Quadrant (2x2) of a viewport-fraction point. */
+export function quadrantOf(fx: number, fy: number, prev: Quadrant | null = null, h = 0.05): Quadrant {
+  return cellOf(fx, fy, 2, prev, h);
+}
+
+/** Centre of every cell of an n x n grid, row-major. */
+export const cellCentres = (n: GridSize): GazePoint[] => {
+  const ex = axisEdges(n, "x"), ey = axisEdges(n, "y");
+  return Array.from({ length: n * n }, (_, i) => {
+    const c = i % n, r = Math.floor(i / n);
+    return P((ex[c] + ex[c + 1]) / 2, (ey[r] + ey[r + 1]) / 2);
+  });
+};
 
 export const median = (a: number[]) => [...a].sort((p, q) => p - q)[Math.floor(a.length / 2)];
 
