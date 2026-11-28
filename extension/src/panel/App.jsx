@@ -401,7 +401,7 @@ function Main({ s, update }) {
       <Field />
       <div className="app">
         <header className="bar glass">
-          <span className="brand"><img src="icons/icon48.png" alt="" />Glance</span>
+          <span className="brand"><img src="icons/glance.svg" alt="" />Glance</span>
           <span className={`chip ${gazeChip[0]}`}><span className="led" />{gazeChip[1]}</span>
           <span className="sp" />
           <button className={`icon-btn ${s.muted ? "" : "on"}`} onClick={() => { if (!s.muted) stopSpeaking(); update({ muted: !s.muted }); }} aria-pressed={!s.muted} aria-label={s.muted ? "Unmute voice" : "Mute voice"} title={s.muted ? "Voice off" : "Voice on (Voxtral)"}>
