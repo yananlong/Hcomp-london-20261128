@@ -60,14 +60,15 @@ Four gestures cover everything. A screen never reacts to raw gaze alone.
 </details>
 
 <details>
-<summary><b>First run</b> (onboarding in five steps)</summary>
+<summary><b>First run</b> (onboarding in six steps)</summary>
 <br>
 
 1. **Keys.** Paste an H Company key and a Mistral key. They are stored only in `chrome.storage.local`.
 2. **Camera.** A side panel cannot show the camera prompt so a one-off tab asks for access. A distance meter then helps you sit about an arm's length away.
-3. **Calibrate** on the page you have open.
+3. **Calibrate** on the page you have open. A black dot holds and glides and then four checks follow.
 4. **Test.** The grid appears and you try a few long blinks.
-5. **Use.** Set Eyes to *Use* and start.
+5. **Try it on Booking.com.** Open the site and run *Find a hotel*, *Book a flight* or *Rent a car*. A *Sign in with Google* helper clicks the Google button and lets you choose the account. You type any password yourself.
+6. **Use.** Glance switches Eyes to *Use* and you start.
 
 Voxtral reads every step aloud. The first two lines ship as pre-rendered Voxtral audio so the voice works before you have a key.
 
@@ -86,7 +87,7 @@ A calm utility style in the spirit of Taskk, Notion and Apple, in Glance's own p
 | Canvas | `#EDEBE6` | The warm grey ground of the panel and the dimmed page |
 | Panel | `#F7F6F3` | Cards on the canvas. Tone separates surfaces, never borders. |
 | Card | `#FFFFFF` | The selected tile, lifted with a soft shadow |
-| Ink | `#141414` | Primary buttons, your chat bubbles, corner marks, the calibration dot |
+| Ink | `#141414` | Primary buttons, your chat bubbles, corner marks, the agent's cursor label |
 | Go · yes · done | `oklch(62% .13 155)` | 3 to 4 px status bars and pastel chips only |
 | Armed · waiting | `oklch(62% .05 75)` | The sand bar on an armed tile |
 | No · stop · error | `oklch(61% .16 27)` | The No column, Stop and errors |
@@ -262,6 +263,8 @@ Holo also follows a few rules from the system prompt. It asks 3 to 5 short quest
 5. Tiles whose anchor is not on the page are dropped and replaced with honest generic tiles.
 
 Hand-written presets for a few demo sites act as hints for Holo and as a fallback without a key. `tests/suggest-pages.mjs` runs the same prompt against live pages.
+
+On booking.com the hotel, flight and car tiles run scripted flows from `src/lib/flows.js`. The panel asks each detail itself with fixed options, builds a precise task and plan from the answers, and Holo still asks at the real forks such as which hotel or which fare.
 
 </details>
 
