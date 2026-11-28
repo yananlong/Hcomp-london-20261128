@@ -105,7 +105,7 @@ const describeCall = (name, a) => {
  *   ask(question, options) → Promise<string|null>           clarifying question (option buttons, a gaze pick, or typed)
  * Resolves { ok, answer }. Abort with `signal`.
  */
-export async function runAgent({ tabId, action, settings, signal, onEvent = () => {}, confirm }) {
+export async function runAgent({ tabId, action, settings, signal, onEvent = () => {}, confirm, ask }) {
   let page = new Page(tabId);
   let stoppedByUser = false;
   page.onDetach = () => { stoppedByUser = true; };

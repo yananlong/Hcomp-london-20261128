@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PRERENDERED } from "../lib/lines.js";
 import { Say, DistanceMeter, Segmented, GridGlyph } from "./ui.jsx";
 
 export const DEMO_SITES = [
@@ -11,10 +12,10 @@ export const DEMO_SITES = [
 const STEPS = ["welcome", "keys", "camera", "calibrate", "test", "done"];
 
 const LINES = {
-  welcome: "Hi, I'm Glance. I help you use the web with your eyes. This setup takes about a minute and I'll talk you through it. You can mute me any time with the speaker button at the top.",
-  keys: "First, paste your H Company key so the Holo agents can work for you, and a Mistral key for my Voxtral voice and dictation. You can skip this and add them later in settings.",
+  welcome: PRERENDERED.welcome,
+  keys: PRERENDERED.keys,
   camera: "Next, I need your camera. Video never leaves this computer: the eye tracker runs right here in the browser. Sit about an arm's length from the screen with your face in good light. The meter turns green when you're in range.",
-  calibrate: "Now let's calibrate on this page. A green dot will rest in the corners and glide along the edges. Follow it with your eyes and keep your head still. It takes about forty seconds.",
+  calibrate: "Now let's calibrate on this page. A black dot will rest in the corners and glide along the edges. Follow it with your eyes and keep your head still. It takes about forty seconds.",
   test: "Let's test it. Look at any tile on the page and it lights up. To select it, close your eyes for about half a second, then open them.",
   done: "You're all set. Choose four or nine actions. Look at one and do a long blink to pick it, then blink again to start. While an agent works, a long blink stops it.",
 };
@@ -53,7 +54,7 @@ export function Onboarding({ s, update, gaze, ctl }) {
           <input id="hk" className="input" type="password" autoComplete="off" placeholder="from platform.hcompany.ai → API keys" value={keys.hKey} onChange={(e) => setKeys({ ...keys, hKey: e.target.value.trim() })} />
           <label className="field-label" htmlFor="mk">Mistral API key (Voxtral voice + dictation)</label>
           <input id="mk" className="input" type="password" autoComplete="off" placeholder="from console.mistral.ai → API keys" value={keys.mistralKey} onChange={(e) => setKeys({ ...keys, mistralKey: e.target.value.trim() })} />
-          <p className="muted">Stored only in this browser profile (chrome.storage.local). Without a Mistral key I use the browser's built-in voice.</p>
+          <p className="muted">Stored only in this browser profile (chrome.storage.local). Without a Mistral key I stay silent after this screen.</p>
         </>
       )}
 
