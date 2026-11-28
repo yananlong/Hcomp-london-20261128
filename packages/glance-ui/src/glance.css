@@ -5,6 +5,8 @@
   --paper-2: #F8F6F1;
   --ink: #141414;
   --ink-2: #3F3C38;
+  /* Text greys for the widget style (warm, like the paper): primary, secondary, tertiary. */
+  --text: #2B2926; --text-2: #5E5A54; --text-3: #8F8A82;
   --rule: rgba(20, 20, 20, .16);
   --rule-strong: rgba(20, 20, 20, .5);
   --bad: #A72A22;

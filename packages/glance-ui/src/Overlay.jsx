@@ -85,7 +85,7 @@ export const Overlay = forwardRef(function Overlay(
                 return (
                   <Cell key={i} n={3} cell={String(i)} className={`ov-tile ${t.tone}`}
                     onSelect={() => say(t)} command={commands[i]}>
-                    <span className="ov-label"><Mark tone={t.tone} />{t.label}</span>
+                    <span className="ov-label"><Mark tone={t.tone} /><span className="ov-text">{t.label}</span></span>
                   </Cell>
                 );
               })}
