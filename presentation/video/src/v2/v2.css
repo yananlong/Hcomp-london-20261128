@@ -1,0 +1,13 @@
+/* v2 launch video: frame-deterministic rendering. The video drives every state from the frame
+   number (Remotion stills capture wall-clock keyframes mid-flight), so the glance-ui entrance /
+   press / pop keyframes are switched off inside the video scope. All persistent states
+   (data-look colour, .chosen ring, --p fill bar, .cmd tabs) are pure class styles and stay. */
+.glance-overlay .grid > *,
+.glance-overlay .ov-bar,
+.glance-overlay .ov-said,
+.glance-overlay .target.chosen,
+.glance-overlay .target.commanded,
+.glance-overlay .target.commanded .cmd,
+.glance-overlay .ov-show .cmd {
+  animation: none !important;
+}
