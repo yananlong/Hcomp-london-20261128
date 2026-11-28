@@ -8,7 +8,7 @@ export const DEFAULTS = {
   suggestModel: "holo3-1-35b-a3b",
   ttsModel: "voxtral-mini-tts-3-0",
   sttModel: "voxtral-mini-transcribe-3",
-  voice: "gb_jane_neutral",
+  voice: "gb_oliver_neutral",
   sttLang: "en",
   confirmVoice: true,
   muted: false,
@@ -20,10 +20,13 @@ export const DEFAULTS = {
 
 const area = () => globalThis.chrome?.storage?.local;
 
+// Old defaults that were saved by pressing Save; move them to the current default.
+const migrate = (s) => (s.voice === "gb_jane_neutral" ? { ...s, voice: DEFAULTS.voice } : s);
+
 export async function loadSettings() {
   const a = area();
-  if (!a) return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("glance") || "{}") };
-  return { ...DEFAULTS, ...(await a.get(Object.keys(DEFAULTS))) };
+  if (!a) return migrate({ ...DEFAULTS, ...JSON.parse(localStorage.getItem("glance") || "{}") });
+  return migrate({ ...DEFAULTS, ...(await a.get(Object.keys(DEFAULTS))) });
 }
 
 export async function saveSettings(patch) {
