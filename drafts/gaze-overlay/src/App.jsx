@@ -149,15 +149,15 @@ export default function App() {
         onDone={(r) => { setCal(false); if (r) { setCalResult(r); setMode("eyes"); setPanel(false); } }} />
 
       {panel && (
-        <aside className="panel">
+        <aside className="op-panel">
           <div><b>Input</b> {mode} · <b>Tracker</b> {gaze.status}{gaze.face.found ? ` · face ${Math.round(gaze.face.distance)} cm` : ""}</div>
           <div><b>Looking at</b> {gaze.quadrant === null ? "–" : cellName(gaze.quadrant, 3)}{eyes ? ` · blink ${Math.round(gaze.blinkProgress * 100)}%` : ""}</div>
           {calResult && <div><b>Calibration</b> {calResult.hits}/{calResult.total} ({calResult.quality})</div>}
-          {gaze.error && <div className="panel-err">{String(gaze.error.message || gaze.error)}</div>}
+          {gaze.error && <div className="op-panel-err">{String(gaze.error.message || gaze.error)}</div>}
           <button type="button" onClick={startEyes} disabled={loading}>
             {loading ? (gaze.progress === "model" ? "Loading model…" : "Starting camera…") : gaze.calibrated ? "Recalibrate" : "Start eye tracking"}
           </button>
-          <div className="panel-keys">E eyes · M mouse/eyes · C calibrate · H hide/show · A assistant asks · D this panel · click = long blink · double-click = double blink</div>
+          <div className="op-panel-keys">E eyes · M mouse/eyes · C calibrate · H hide/show · A assistant asks · D this panel · click = long blink · double-click = double blink</div>
           {log.length > 0 && <ol>{log.map((l, i) => <li key={i}>{l}</li>)}</ol>}
         </aside>
       )}

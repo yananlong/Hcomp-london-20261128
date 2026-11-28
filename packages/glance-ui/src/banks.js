@@ -2,22 +2,24 @@
 //   top row = positive (↑, green), middle = neutral (–, sand), bottom = negative (↓, red).
 //   The colours come from the feeling palette's pleasant ↔ unpleasant axis; the mark repeats the meaning.
 //
+// The centre (index 4) is null: that cell holds the context panel, a safe place to rest your eyes.
+//
 // DRAFT WORDING from PR #9 — nobody who would use the board has reviewed it yet.
 
 export const BANKS = [
   {
     id: "answer", name: "Answer", mode: "ask",
-    tiles: ["Yes", "Yes, do it", "Thank you", "Not sure", "Show me", "Something else", "No", "Not that", "Stop"],
+    tiles: ["Yes", "Yes, do it", "Thank you", "Not sure", null, "Something else", "No", "Not that", "Stop"],
   },
   {
     id: "steer", name: "Steer", mode: "tell",
-    tiles: ["Keep going", "Next step", "Read it out", "Slow down", "Wait", "Say it again", "Undo that", "Go back", "Start again"],
+    tiles: ["Keep going", "Next step", "Read it out", "Slow down", null, "Say it again", "Undo that", "Go back", "Start again"],
   },
   {
     id: "me", name: "Me", mode: "tell",
     tiles: [
       "I'm happy", "I'm okay", "That helped",
-      "Give me a moment", "I'm tired", "I'm confused",
+      "I'm tired", null, "I'm confused",
       "Something's wrong", "I'm uncomfortable", "Get me a person",
     ],
   },
