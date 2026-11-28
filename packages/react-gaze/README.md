@@ -8,8 +8,8 @@ On top of WebEyeTrack this package adds a coarse, robust "look at a corner, long
 
 - **Guided calibration journey**: the route is drawn up front, then the dot rests on the centre and corners and travels along the screen edges, both diagonals and the middle lines (~40 s, all eight directions), with the route filling in green as you go. Frames are labelled with where the dot was ~180 ms earlier (eyes trail a moving dot), many frames per stop with outlier rejection (WebEyeTrack alone adapts on one click at a time). Four held-out quadrant checks then score it (good / ok / poor), and the result screen shows where the dot was, where the tracker thought you looked, the average miss in px, and your live gaze point. Recalibrate any time.
 - **Quadrant highlight** (`GazeQuadrants`): the quadrant you look at lights up, with hysteresis at the midlines so it doesn't flicker.
-- **Long blink to select**: eyes closed for `longBlinkMs` (default 800 ms, natural blinks are < 400 ms) fires `onSelect(quadrant)`, using where you were looking just *before* the lids drooped. Lost faces don't count as blinks.
-- **Distance tuner** (`DistanceTuner`): a violin-tuner gauge at the top of the screen — too close / in range / too far, relative to the distance you calibrated at (±15%).
+- **Long blink to select**: eyes closed for `longBlinkMs` (default 300 ms; raise it if natural blinks trigger selects) fires `onSelect(quadrant)`, using where you were looking just *before* the lids drooped. Lost faces don't count as blinks.
+- **Distance tuner** (`DistanceTuner`): a violin-tuner gauge at the top of the screen — too close / in range / too far, relative to the distance you calibrated at (±6%).
 - **Steadier gaze**: One Euro filter + fixation dead-zone on top of WebEyeTrack's Kalman filter.
 - Optional `clickRefine` drift correction (each click = "I'm looking here").
 

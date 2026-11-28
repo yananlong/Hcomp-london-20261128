@@ -35,8 +35,8 @@ export interface DistanceInfo {
   /** cm / ref. 1 = exactly where you calibrated. */
   ratio: number;
 }
-/** Allowed deviation from the calibration distance (±). Before calibration, ±25% of 60 cm. */
-export const DISTANCE_TOLERANCE = 0.15;
+/** Allowed deviation from the calibration distance (±). Before calibration, ±12% of 60 cm. */
+export const DISTANCE_TOLERANCE = 0.06;
 export type CalibrationPhase = "settle" | "capture" | "trace" | "travel" | "validate-settle" | "validate-capture" | "fitting";
 /** Extra detail for the calibration UI: which step of the journey, and where the dot is heading. */
 export interface CalibrationInfo { step: number; steps: number; to?: GazePoint; ms?: number }
@@ -59,7 +59,7 @@ export interface UseGazeOptions {
   modelBaseUrl?: string;
   /** Treat each click as "I am looking here" and refine the fit (drift correction). Default false. */
   clickRefine?: boolean;
-  /** Eyes closed this long (ms) counts as a select. Natural blinks are < 400 ms. Default 800. */
+  /** Eyes closed this long (ms) counts as a select. Natural blinks are ~100-400 ms. Default 300. */
   longBlinkMs?: number;
   /** Fired on a long blink with the quadrant you were looking at just before closing your eyes. */
   onSelect?: (q: Quadrant) => void;
@@ -131,7 +131,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const calibratedRef = useRef(false);
   const fitting = useRef(false);
   const onSelect = useRef(opts.onSelect); onSelect.current = opts.onSelect;
-  const longBlinkMs = useRef(opts.longBlinkMs ?? 800); longBlinkMs.current = opts.longBlinkMs ?? 800;
+  const longBlinkMs = useRef(opts.longBlinkMs ?? 300); longBlinkMs.current = opts.longBlinkMs ?? 300;
   const quadRef = useRef<Quadrant | null>(null);
   const quadHist = useRef<{ t: number; q: Quadrant }[]>([]);
   const blink = useRef<{ since: number; last: number; quad: Quadrant | null; fired: boolean } | null>(null);
@@ -160,7 +160,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
     const now = performance.now();
     if (r.face && r.distance > 0) {
       distEma.current = distEma.current ? distEma.current * 0.85 + r.distance * 0.15 : r.distance;
-      const ref = calDist.current ?? 60, tol = calDist.current ? DISTANCE_TOLERANCE : 0.25;
+      const ref = calDist.current ?? 60, tol = calDist.current ? DISTANCE_TOLERANCE : 0.12;
       const ratio = distEma.current / ref;
       const st: DistanceStatus = ratio < 1 - tol ? "too-close" : ratio > 1 + tol ? "too-far" : "in-range";
       setDistance((p) => (p.status === st && Math.abs(p.ratio - ratio) < 0.01 ? p : { status: st, cm: distEma.current, ref, ratio }));
@@ -626,7 +626,7 @@ const TUNER_TEXT: Record<DistanceStatus, string> = {
 export function DistanceTuner({ gaze }: { gaze: Pick<ReturnType<typeof useGaze>, "distance"> }) {
   const { status, ratio } = gaze.distance;
   const tol = DISTANCE_TOLERANCE;
-  const span = 0.45; // gauge covers ratio 1 ± span
+  const span = 0.25; // gauge covers ratio 1 ± span
   const pos = status === "no-face" ? 0.5 : Math.min(1, Math.max(0, 0.5 + (ratio - 1) / (2 * span)));
   const band = (tol / (2 * span)) * 100; // half-width of green band, % of gauge
   const color = TUNER_COLORS[status];
