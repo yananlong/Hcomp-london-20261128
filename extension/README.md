@@ -2,6 +2,12 @@
 
 A side-panel extension for any Chromium browser (Chrome, Edge, Brave, Arc, Opera). You calibrate webcam eye tracking on the page you're on. Then you pick one of **4 or 9 actions** with a look and a long blink, and an **H Company Holo agent** carries out the action on the page with trusted clicks, typing, keys, scrolling and drags, much like Playwright. **Mistral Voxtral** narrates onboarding and calibration, which you can mute, and transcribes spoken tasks.
 
+The [root README](../README.md) tells the story and documents the design language and the diagrams. This file is the hands-on reference.
+
+| Page overlay | Calibration | Side panel |
+|:--|:--|:--|
+| ![The 3x3 grid over a page, with the looked-at tile lifted](docs/screenshots/page-grid.png) | ![The calibration dot gliding along its route](docs/screenshots/calibration.png) | <img src="docs/screenshots/side-panel.png" width="260" alt="The side panel with Holo's actions and a run waiting for Yes or No"> |
+
 ## Install (no build needed)
 
 1. Download [`release/glance.zip`](release/glance.zip) and unzip it.
@@ -19,7 +25,13 @@ The first time you open the panel, onboarding walks you through these steps, wit
 2. **Camera**: Chrome can't show a camera prompt inside a side panel, so a one-off tab asks for camera and microphone access. A distance meter then helps you sit about an arm's length from the screen.
 3. **Calibrate**: a black dot rests in the corners and glides along the edges and diagonals of the web page (about 40 s), followed by four held-out checks. This is the same journey as the `drafts/gaze-demo` app on :5199.
 4. **Test**: the grid appears on the page. Look at a tile and it lights up. A ~0.4 s long blink selects it.
-5. **Use**: in the panel, set **Eyes** to **Use**. Long-blink a tile to arm it (it's read aloud), then long-blink again to start the agent.
+5. **Use**: in the panel, set **Eyes** to **Use**. Long-blink a tile to arm it (it's read aloud), then long-blink again to start the agent. An armed tile disarms itself after 8 s.
+
+| Gesture | What it does |
+| --- | --- |
+| Long blink (~0.4 s) | Arm a tile, run the armed tile, stop a run, or pick an answer |
+| Double blink | Show or hide the grid on the page (turns **Use** on when Eyes is off) |
+| Triple blink, then speak | Spoken task: Voxtral transcribes it, Glance reads it back and waits for a long-blink Yes / No |
 
 | In the panel | What it does |
 | --- | --- |
@@ -27,7 +39,7 @@ The first time you open the panel, onboarding walks you through these steps, wit
 | Action tiles | Holo suggests these from a screenshot and a text summary of the page. Each one is a goal plus a step plan. Click a tile to run it without gaze. |
 | ⟳ | Ask Holo for fresh suggestions. |
 | Text box / 🎤 | Type a task, or dictate it (Voxtral transcription) and it runs. |
-| Run card | The plan, each agent step live, a **Stop** button, and the final answer. |
+| Run card | A chat: your task, the plan, Holo's questions and your answers, each agent step live, a **Stop** button and the final answer. |
 | Settings ⚙ | Keys, agent and suggestion models (Holo3.1 free tier, Holo4 35B/27B), max steps, voice, and **About me**, the profile used to fill forms and write messages. |
 
 **Follow-up questions.** For open-ended tasks (a hotel, a purchase, a message) the agent first asks a few short clarifying questions with `ask_choice`, such as destination, dates, guests and budget. Each one shows 2–4 options as buttons and as tiles on the page, which you pick with a long blink, and you can also type your own answer. It then does the task in one go with your answers.
@@ -51,7 +63,7 @@ side panel (React)                                     web page
 ┌──────────────────────────────────────────┐   tabs.sendMessage   ┌────────────────────────────┐
 │ useGaze (react-gaze-tracker, WebEyeTrack)│ ───────────────────▶ │ content.js (Shadow DOM)    │
 │   camera + BlazeGaze + MediaPipe WASM    │   cal dot, grid,     │  calibration dot, 2×2/3×3  │
-│   gaze is in page-viewport fractions     │   gaze, agent cursor │  glass grid, gaze point,   │
+│   gaze is in page-viewport fractions     │   gaze, agent cursor │  tile grid, gaze point,    │
 │ suggest.js → Holo (structured output)    │ ◀─────────────────── │  agent cursor + status     │
 │ agent.js   → Holo (function calling)     │   describe / hello   └────────────────────────────┘
 │ cdp.js     → chrome.debugger (CDP input) │ ───── trusted mouse/keyboard, screenshots ─────▶
@@ -60,7 +72,7 @@ side panel (React)                                     web page
 ```
 
 - **The gaze tracker runs in the side panel.** It keeps running while an agent navigates between pages, and camera permission is granted once for the extension rather than per site. Calibration targets are page-viewport fractions, so the fitted map points at the page.
-- **Agent loop.** This follows H Company's [agent-loop guide](https://hub.hcompany.ai/agent-loop): a screenshot goes in, and Holo makes one tool call (`tool_choice: "required"`, thinking on) with coordinates as integers in [0, 1000]. Only the last 3 screenshots are kept, and `answer` ends the run. The tools are `click`, `double_click`, `type_text`, `select_option`, `press_key`, `scroll`, `drag`, `navigate`, `go_back`, `wait`, `ask_user` and `answer`. When a link opens a new tab, the agent follows it.
+- **Agent loop.** This follows H Company's [agent-loop guide](https://hub.hcompany.ai/agent-loop): a screenshot goes in, and Holo makes one tool call (`tool_choice: "required"`, thinking on) with coordinates as integers in [0, 1000]. Only the last 3 screenshots are kept, and `answer` ends the run. The tools are `click`, `double_click`, `type_text`, `select_option`, `press_key`, `scroll`, `drag`, `navigate`, `go_back`, `wait`, `ask_choice`, `ask_user` and `answer`. When a link opens a new tab, the agent follows it.
 - **No remote code (MV3).** The MediaPipe WASM and face model are bundled. `react-gaze-tracker` now reads `globalThis.__REACT_GAZE_ASSETS__` for their URLs and falls back to the CDN as before.
 - **Privacy.** Camera frames are processed locally. Page screenshots and your "About me" text go to H Company only while a suggestion or run is in progress. Dictation clips and narration text go to Mistral.
 
