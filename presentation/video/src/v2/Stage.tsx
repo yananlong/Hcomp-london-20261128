@@ -3,22 +3,23 @@ import { useCurrentFrame } from "remotion";
 import { FONT_FAMILY } from "../theme";
 
 /**
- * The stage: a calm, Apple-like desktop. Warm paper gradient, soft drifting glows in pale
- * pink/lilac, a faint dot grid like notebook paper, and a small Glance wordmark bottom-left.
+ * The stage: a calm, Apple-like desktop. Plain Glance paper with soft drifting glows in the
+ * gaze-glow pinks/lilacs, and a small Glance wordmark bottom-left. No dot grid (utility-window
+ * minimalism: solid paper, hairlines only).
  */
 export const Stage: React.FC = () => {
   const frame = useCurrentFrame();
   const glows: { baseX: number; baseY: number; size: number; color: string; phase: number; ax: number; ay: number; sp: number }[] = [
-    { baseX: 420, baseY: 260, size: 520, color: "rgba(238,170,210,.35)", phase: 0.4, ax: 110, ay: 70, sp: 260 },
-    { baseX: 1420, baseY: 760, size: 620, color: "rgba(190,170,240,.30)", phase: 2.1, ax: 130, ay: 80, sp: 330 },
-    { baseX: 1050, baseY: 180, size: 420, color: "rgba(238,170,210,.22)", phase: 4.0, ax: 90, ay: 60, sp: 290 },
+    { baseX: 420, baseY: 260, size: 520, color: "rgba(246,168,206,.30)", phase: 0.4, ax: 110, ay: 70, sp: 260 },
+    { baseX: 1420, baseY: 760, size: 620, color: "rgba(188,166,242,.26)", phase: 2.1, ax: 130, ay: 80, sp: 330 },
+    { baseX: 1050, baseY: 180, size: 420, color: "rgba(246,168,206,.20)", phase: 4.0, ax: 90, ay: 60, sp: 290 },
   ];
   return (
     <div
       style={{
         position: "absolute",
         inset: 0,
-        background: "linear-gradient(160deg, #F2EFE8 0%, #EDE8DD 55%, #E9E4DA 100%)",
+        background: "#F2EFE8",
         overflow: "hidden",
         fontFamily: FONT_FAMILY,
       }}
@@ -38,14 +39,6 @@ export const Stage: React.FC = () => {
           }}
         />
       ))}
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          backgroundImage: "radial-gradient(rgba(20,20,20,.10) 1.5px, transparent 1.6px)",
-          backgroundSize: "28px 28px",
-        }}
-      />
       <div
         style={{
           position: "absolute",

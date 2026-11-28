@@ -25,7 +25,7 @@ const EyePill: React.FC<{ closed: number }> = ({ closed }) => (
       background: paper2,
       borderRadius: 999,
       padding: "5px 14px 5px 12px",
-      boxShadow: "inset 0 0 0 1.5px rgba(20,20,20,.16)",
+      boxShadow: "inset 0 0 0 1px rgba(20,20,20,.16)",
     }}
   >
     <span style={{ display: "inline-flex", transform: `scaleY(${1 - 0.88 * closed})`, transformOrigin: "center" }}>
@@ -55,7 +55,7 @@ const Browser: React.FC<{ st: ReturnType<typeof stateAt> }> = ({ st }) => {
         top: BROWSER.y,
         width: BROWSER.w,
         height: BROWSER.h,
-        borderRadius: 18,
+        borderRadius: 16,
         overflow: "hidden",
         background: "#F2EFE8",
         boxShadow: "0 40px 80px -30px rgba(20,20,20,.35)",
@@ -70,7 +70,7 @@ const Browser: React.FC<{ st: ReturnType<typeof stateAt> }> = ({ st }) => {
           position: "relative",
           height: CHROME_H,
           background: "#F2EFE8",
-          borderBottom: "1px solid rgba(20,20,20,.10)",
+          borderBottom: "1px solid rgba(20,20,20,.14)",
           display: "flex",
           alignItems: "center",
           gap: 8,

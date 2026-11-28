@@ -128,9 +128,9 @@ const ProductPage: React.FC = () => (
         <div
           style={{
             height: 400,
-            borderRadius: 22,
+            borderRadius: 16,
             background: paper2,
-            boxShadow: `inset 0 0 0 1.5px ${rule}`,
+            boxShadow: `inset 0 0 0 1px ${rule}`,
             display: "grid",
             placeItems: "center",
           }}
@@ -146,7 +146,7 @@ const ProductPage: React.FC = () => (
                 height: 92,
                 borderRadius: 16,
                 background: paper2,
-                boxShadow: `inset 0 0 0 1.5px ${rule}`,
+                boxShadow: `inset 0 0 0 1px ${rule}`,
                 display: "grid",
                 placeItems: "center",
               }}
@@ -189,9 +189,9 @@ const ProductPage: React.FC = () => (
             style={{
               width: 220,
               height: 150,
-              borderRadius: 18,
+              borderRadius: 16,
               background: paper2,
-              boxShadow: `inset 0 0 0 1.5px ${rule}`,
+              boxShadow: `inset 0 0 0 1px ${rule}`,
               display: "grid",
               placeItems: "center",
             }}
@@ -211,8 +211,8 @@ const BasketPage: React.FC = () => (
       style={{
         marginTop: 28,
         background: paper2,
-        borderRadius: 18,
-        boxShadow: `inset 0 0 0 1.5px ${rule}`,
+        borderRadius: 16,
+        boxShadow: `inset 0 0 0 1px ${rule}`,
         padding: "24px 28px",
         display: "flex",
         alignItems: "center",

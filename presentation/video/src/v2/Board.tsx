@@ -23,8 +23,9 @@ const Chevron: React.FC<{ dir: "left" | "right" }> = ({ dir }) => (
   </svg>
 );
 
-/** The pink/lilac gaze glow, as the last child of the overlay (above the tiles, like .light). */
-const GazeGlow: React.FC<{ gaze: V2State["gaze"] }> = ({ gaze }) => (
+/** The gaze glow (glance-ui .light): --gaze-a pink over --gaze-b lilac, multiply-blended. While a
+ *  tile is looked at the glow steps back — the looked-at ring on the tile shows the gaze instead. */
+const GazeGlow: React.FC<{ gaze: V2State["gaze"]; hidden: boolean }> = ({ gaze, hidden }) => (
   <div
     aria-hidden="true"
     style={{
@@ -35,10 +36,11 @@ const GazeGlow: React.FC<{ gaze: V2State["gaze"] }> = ({ gaze }) => (
       height: 160,
       borderRadius: "50%",
       background:
-        "radial-gradient(closest-side, rgba(238,170,210,.55) 0%, rgba(190,170,240,.32) 55%, rgba(190,170,240,0) 100%)",
+        "radial-gradient(closest-side, var(--gaze-a) 0%, var(--gaze-b) 55%, transparent 100%)",
+      mixBlendMode: "multiply",
       filter: "blur(6px)",
       transform: `translate(${gaze.x - 80}px, ${gaze.y - 80}px)`,
-      opacity: gaze.opacity,
+      opacity: hidden ? 0 : gaze.opacity,
       zIndex: 800,
       pointerEvents: "none",
     }}
@@ -166,7 +168,7 @@ export const Board: React.FC<{ st: V2State; contentX: number; contentY: number }
           </div>
         </>
       ) : null}
-      <GazeGlow gaze={glow} />
+      <GazeGlow gaze={glow} hidden={st.lookCell != null} />
     </div>
   );
 };
