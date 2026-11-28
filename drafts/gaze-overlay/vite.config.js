@@ -1,0 +1,18 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import path from "node:path";
+
+export default defineConfig({
+  plugins: [react()],
+  // react-gaze-tracker has its own node_modules (it needs tfjs / mediapipe); make sure only one React is used.
+  resolve: { dedupe: ["react", "react-dom"] },
+  // Reuse the BlazeGaze weights (web/model.json) that gaze-demo already ships.
+  publicDir: path.resolve(import.meta.dirname, "../gaze-demo/public"),
+  server: {
+    port: 5210,
+    // react-gaze-tracker is a symlinked package outside this folder.
+    fs: { allow: [path.resolve(import.meta.dirname, "../..")] },
+  },
+  worker: { format: "es" },
+  optimizeDeps: { exclude: ["react-gaze-tracker"], include: ["@tensorflow/tfjs", "@mediapipe/tasks-vision", "ml-matrix"] },
+});
