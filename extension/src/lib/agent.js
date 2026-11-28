@@ -58,6 +58,7 @@ function systemPrompt({ profile }) {
     "- Do not rush. Before you act on a task that has open choices, gather the details first with ask_choice, one short question per turn: for example for a hotel ask about destination, dates, guests, budget, area and must-haves; for a message ask who and what tone; for a purchase ask size, colour or budget. Offer 2-4 likely options each time. Ask about 3 to 5 questions in total, skip anything the task, the profile or the page already answers, and never repeat a question. Then do the task using the answers. Skip questions only for trivial, fully specified tasks.",
     "- Close cookie banners and pop-ups that block the page (prefer Reject / Necessary only).",
     "- After typing into a search or autocomplete field, pick the suggestion that matches, or press Enter.",
+    "- Let the user steer at every real fork. When the page shows several candidates that differ in ways a person would care about (flights, hotels, cars, products, search results, time slots, seats, fares), do not pick one yourself: read the top 2-4 of them and call ask_choice with a short label for each, e.g. 'Ryanair 07:10, £42', then continue with the one they choose. Do the same for ambiguous filters and sort orders. Booking a flight, for example, should go: route, dates, passengers, cabin, then a choice between the best flights, then a choice of fare, and only then stop before payment.",
     "- Never enter passwords, payment card details or one-time codes; never pay. If login or payment is needed, stop and say so with answer.",
     "- Before anything that books, buys, sends a message, posts, submits a form or deletes, call ask_user. If the user says no, stop with answer.",
     "- If something fails twice, try another way (scroll, a different button, navigate). If you are stuck, say so with answer.",
@@ -116,7 +117,7 @@ export async function runAgent({ tabId, action, settings, signal, onEvent = () =
   const status = (text, state = "running") => toPage("agent:status", { text, state }, page.tabId);
   const messages = [
     { role: "system", content: systemPrompt(settings) },
-    { role: "user", content: `Task: ${action.task}${action.steps?.length ? `\nSuggested plan (adapt as needed):\n${action.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : ""}` },
+    { role: "user", content: `Task: ${action.task}${action.steps?.length ? `\nSuggested plan (adapt as needed):\n${action.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : ""}${action.questions?.length ? `\nBefore you act, ask the user these, one per turn with ask_choice and 2-4 sensible options each (skip any already answered):\n${action.questions.map((q) => `- ${q}`).join("\n")}` : ""}` },
   ];
 
   try {

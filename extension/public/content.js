@@ -32,11 +32,21 @@
 @keyframes rise{from{opacity:0;transform:translate(-50%,6px)}}
 /* The grid: blurred page behind, grey cells; the cell you look at becomes a white lifted card. */
 #grid{display:grid;gap:10px;padding:12px;transition:background .25s}
-#grid.show{background:rgba(237,235,230,.55);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)}
+#grid.show{background:rgba(237,235,230,.18)}
 .cell{position:relative;border-radius:22px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:6px;text-align:left;padding:24px;
   opacity:0;transform:scale(.98);transition:opacity .22s cubic-bezier(.2,.8,.2,1),transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .22s,background .22s}
-#grid.show .cell{opacity:1;transform:none;background:rgba(240,238,233,.95);box-shadow:0 0 0 1px rgba(20,20,20,.04)}
-#grid.show .cell.on{background:#fff;transform:translateY(-2px);box-shadow:0 0 0 1px rgba(20,20,20,.06),0 18px 40px -16px rgba(20,20,20,.3),0 2px 6px rgba(20,20,20,.06)}
+/* Liquid glass: slightly see-through, blurred, with a bright top rim. */
+#grid.show .cell{opacity:1;transform:none;background:linear-gradient(155deg,rgba(255,255,255,.74),rgba(244,242,237,.60) 60%,rgba(238,235,228,.66));
+  -webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);
+  box-shadow:0 0 0 1px rgba(20,20,20,.07),inset 0 1.5px 0 rgba(255,255,255,.85),inset 0 -12px 24px -16px rgba(255,255,255,.6),0 10px 26px -16px rgba(20,20,20,.3)}
+#grid.show .cell.on{background:linear-gradient(155deg,rgba(255,255,255,.93),rgba(255,255,255,.82));transform:translateY(-2px);box-shadow:0 0 0 1px rgba(20,20,20,.1),inset 0 1.5px 0 #fff,0 18px 40px -16px rgba(20,20,20,.35),0 2px 6px rgba(20,20,20,.06)}
+/* Corner marks: where to look. They tighten and darken on the tile you are looking at. */
+.cell .corner{position:absolute;width:18px;height:18px;border:0 solid rgba(20,20,20,.38);transition:border-color .2s,transform .2s,width .2s,height .2s}
+.cell .corner.tl{top:12px;left:12px;border-top-width:2.5px;border-left-width:2.5px;border-top-left-radius:7px}
+.cell .corner.tr{top:12px;right:12px;border-top-width:2.5px;border-right-width:2.5px;border-top-right-radius:7px}
+.cell .corner.bl{bottom:12px;left:12px;border-bottom-width:2.5px;border-left-width:2.5px;border-bottom-left-radius:7px}
+.cell .corner.br{bottom:12px;right:12px;border-bottom-width:2.5px;border-right-width:2.5px;border-bottom-right-radius:7px}
+.cell.on .corner{border-color:#141414;width:24px;height:24px}
 #grid.show .cell.armed{background:#fff;box-shadow:inset 4px 0 0 oklch(62% .05 75),0 18px 40px -16px rgba(20,20,20,.3)}
 #grid.show .cell.picked{background:#fff;box-shadow:inset 4px 0 0 oklch(62% .13 155),0 18px 40px -16px rgba(20,20,20,.3)}
 #grid.confirm .cell.yes::before,#grid.confirm .cell.no::before{content:"";position:absolute;top:24px;left:24px;width:10px;height:10px;border-radius:50%;background:oklch(62% .13 155)}
@@ -44,9 +54,10 @@
 #grid.confirm .cell.yes.on{box-shadow:inset 4px 0 0 oklch(62% .13 155),0 18px 40px -16px rgba(20,20,20,.3)}
 #grid.confirm .cell.no.on{box-shadow:inset 4px 0 0 oklch(61% .16 27),0 18px 40px -16px rgba(20,20,20,.3)}
 .cell .emo{font-size:clamp(22px,3.4vmin,40px);line-height:1;margin-bottom:auto}
+.cell{padding:30px}
 .cell .t{font-size:clamp(16px,2.4vmin,28px);font-weight:500;letter-spacing:-.02em;color:#141414;line-height:1.15}
 .cell .d{font-size:clamp(12px,1.4vmin,16px);color:#9A958D;max-width:32ch;line-height:1.3}
-.cell .ring{position:absolute;top:20px;right:20px;width:28px;height:28px}
+.cell .ring{position:absolute;top:36px;right:36px;width:28px;height:28px}
 .cell .ring circle{fill:none;stroke-width:3}
 #gazept{position:fixed;width:10px;height:10px;margin:-5px;border-radius:50%;left:-100px;top:-100px;background:#141414;box-shadow:0 0 0 4px rgba(255,255,255,.8);opacity:.5;transition:left .08s linear,top .08s linear}
 #cursor{position:fixed;left:-60px;top:-60px;width:26px;height:26px;transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 3px 8px rgba(20,20,20,.3))}
@@ -168,7 +179,7 @@
         l = col === 0 ? { emoji: "✅", title: "Yes", detail: gridState.confirmText || "Go ahead" }
           : col === n - 1 ? { emoji: "✋", title: "No", detail: "Stop here" } : { emoji: "", title: "", detail: "" };
       }
-      c.innerHTML = `<div class="emo"></div><div class="t"></div><div class="d"></div>
+      c.innerHTML = `<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i><div class="emo"></div><div class="t"></div><div class="d"></div>
         <svg class="ring" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" stroke="rgba(20,20,20,.15)"/><circle class="p" cx="17" cy="17" r="14" stroke="#141414" stroke-dasharray="88" stroke-dashoffset="88" transform="rotate(-90 17 17)"/></svg>`;
       c.querySelector(".emo").textContent = l.emoji || "";
       c.querySelector(".t").textContent = l.title || (mode === "test" ? `Cell ${i + 1}` : "");

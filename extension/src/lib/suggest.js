@@ -6,18 +6,18 @@ import { SCHEMA, buildSuggestPrompt, parseSuggestions } from "./suggestPrompt.js
 import { shrink } from "./cdp.js";
 import { toPage, withOverlayHidden } from "./page.js";
 
-const A = (emoji, title, detail, task, steps) => ({ emoji, title, detail, task, steps });
+const A = (emoji, title, detail, task, steps, questions = []) => ({ emoji, title, detail, task, steps, questions });
 
 export const PRESETS = [
   {
     match: /(^|\.)booking\.com$/,
     actions: [
-      A("🏨", "Find a hotel", "London, this weekend", "Search for a hotel in London for this coming Friday to Sunday for 2 adults, then show the results sorted by review score. Stop before booking.", ["Type London in the destination box", "Pick Friday to Sunday", "Set 2 adults", "Search", "Sort by review score"]),
-      A("✈️", "Book a flight", "London → Paris", "Open Flights and search one-way economy flights from London to Paris next Friday for 1 adult. Show the cheapest results. Stop before any payment.", ["Open the Flights tab", "Set London → Paris", "Pick next Friday", "Search", "Sort by cheapest"]),
-      A("🚗", "Rent a car", "Heathrow, 3 days", "Open Car rentals and search for a car picked up at London Heathrow next Monday for 3 days.", ["Open Car rentals", "Pick-up: Heathrow", "Choose dates", "Search"]),
+      A("🏨", "Find a hotel", "London, this weekend", "Search for a hotel in London for this coming Friday to Sunday for 2 adults, then show the results sorted by review score. Stop before booking.", ["Type London in the destination box", "Pick Friday to Sunday", "Set 2 adults", "Search", "Sort by review score"], ["Which city or area?", "Which dates?", "How many guests and rooms?", "What budget per night?", "Any must-haves (breakfast, free cancellation, pool)?"]),
+      A("✈️", "Book a flight", "London → Paris", "Open Flights and search one-way economy flights from London to Paris next Friday for 1 adult. Show the cheapest results. Stop before any payment.", ["Open the Flights tab", "Set London → Paris", "Pick next Friday", "Search", "Sort by cheapest"], ["Where from and to?", "Which dates, one-way or return?", "How many passengers?", "Which cabin class?", "Direct only, or cheapest?"]),
+      A("🚗", "Rent a car", "Heathrow, 3 days", "Open Car rentals and search for a car picked up at London Heathrow next Monday for 3 days.", ["Open Car rentals", "Pick-up: Heathrow", "Choose dates", "Search"], ["Where to pick up?", "Which dates and times?", "Which size of car?", "Driver age?"]),
       A("⭐", "Top rated stays", "Score 9+", "On the current search results, filter to properties with a review score of 9 or more.", ["Find the review score filter", "Tick 9+", "Wait for results"]),
       A("💷", "Cheapest first", "Sort by price", "Sort the current results by price, lowest first.", ["Open sort menu", "Choose lowest price"]),
-      A("🚕", "Airport taxi", "Heathrow → centre", "Open Airport taxis and search for a taxi from London Heathrow to central London tomorrow at 10:00.", ["Open Airport taxis", "Set pick-up and drop-off", "Choose time", "Search"]),
+      A("🚕", "Airport taxi", "Heathrow → centre", "Open Airport taxis and search for a taxi from London Heathrow to central London tomorrow at 10:00.", ["Open Airport taxis", "Set pick-up and drop-off", "Choose time", "Search"], ["Which airport and where to?", "What date and time?", "How many passengers and bags?"]),
       A("🎡", "Attractions", "Things to do", "Open Attractions and search for things to do in London.", ["Open Attractions", "Search London"]),
       A("🍳", "Breakfast included", "Filter", "On the current results, filter to stays with breakfast included.", ["Find meal filters", "Tick Breakfast included"]),
       A("🧳", "My bookings", "Trips", "Open my bookings / trips page.", ["Open the account menu", "Choose Bookings & Trips"]),
@@ -54,7 +54,7 @@ export const PRESETS = [
   {
     match: /(^|\.)(encodeclub\.com|encode\.club)$/,
     actions: [
-      A("📝", "Fill in the form", "With my profile", "Find the application or registration form on this page and fill in every field using my profile. Do not press the final submit button; ask me first.", ["Find the form", "Fill name and email", "Fill the rest from my profile", "Ask before submitting"]),
+      A("📝", "Fill in the form", "With my profile", "Find the application or registration form on this page and fill in every field using my profile. Do not press the final submit button; ask me first.", ["Find the form", "Fill name and email", "Fill the rest from my profile", "Ask before submitting"], ["Which details should I leave blank?", "Any message or notes to add?"]),
       A("🏆", "Find hackathons", "Upcoming", "Open the list of upcoming hackathons and programmes.", ["Open Programmes / Hackathons", "Show upcoming"]),
       A("🇬🇧", "London events", "In person", "Find upcoming Encode events in London.", ["Open Events", "Filter London"]),
       A("🎓", "Join a bootcamp", "Apply", "Open the bootcamps page and start the application for the next bootcamp. Ask before submitting.", ["Open Bootcamps", "Pick the next one", "Apply", "Fill from profile"]),

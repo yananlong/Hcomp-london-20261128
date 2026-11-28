@@ -89,9 +89,11 @@ function Main({ s, update }) {
   }, []);
 
   const voicePromptRef = useRef(() => {});
+  const [menuHidden, setMenuHidden] = useState(false);
+  const lastTriple = useRef(0);
   const gaze = useGaze({
     grid: s.grid, onSelect, sound: true,
-    onTripleBlink: () => voicePromptRef.current(),
+    onTripleBlink: () => { lastTriple.current = performance.now(); voicePromptRef.current(); },
     modelBaseUrl: chrome.runtime.getURL(""),
     // The fixation dead-zone is in this panel's pixels; scale it to the page the user looks at.
     smoothing: { deadzonePx: (22 * innerWidth) / Math.max(320, pageW) },
@@ -135,7 +137,7 @@ function Main({ s, update }) {
   // ---- overlay sync ----------------------------------------------------------------------------
   const running = run?.status === "running";
   runningRef.current = running;
-  const gridVisible = gaze.calibrated && !calibrating && (confirmQ ? true : !running && mode !== "off");
+  const gridVisible = gaze.calibrated && !calibrating && (confirmQ ? true : !running && mode !== "off" && !menuHidden);
   useEffect(() => {
     if (!pageOk) return;
     toPage("grid", { visible: gridVisible, grid: s.grid, labels: confirmQ?.options ? confirmQ.options.map((o, i) => ({ emoji: String(i + 1), title: o, detail: confirmQ.question })) : actions, mode: confirmQ ? (confirmQ.options ? "choose" : "confirm") : mode, confirmText: confirmQ?.question });
@@ -150,6 +152,17 @@ function Main({ s, update }) {
     const visible = gaze.calibrated && !calibrating && mode !== "off";
     toPage("tuner", { visible, status: gaze.distance.status, ratio: gaze.distance.ratio });
   }, [gaze.distance.status, gaze.distance.ratio, gaze.calibrated, calibrating, mode, tab?.id, pageOk, hello]);
+  // Two quick blinks (and no third within the triple-blink gap) toggle the action menu on the page.
+  useEffect(() => {
+    if (gaze.blinkCount !== 2) return;
+    const t0 = performance.now();
+    const id = setTimeout(() => {
+      if (lastTriple.current > t0 || !gaze.calibrated || calibratingRef.current || runningRef.current || confirmRef.current) return;
+      if (modeRef.current === "off") { setMode("control"); setMenuHidden(false); cue("done"); speak("Menu."); return; }
+      setMenuHidden((h) => { cue(h ? "done" : "tick"); speak(h ? "Menu." : "Menu hidden."); return !h; });
+    }, 750);
+    return () => clearTimeout(id);
+  }, [gaze.blinkCount]); // eslint-disable-line
   useEffect(() => { if (pageOk && gaze.blinkCount) toPage("blinks", { n: gaze.blinkCount }); }, [gaze.blinkCount, pageOk]);
 
   // ---- camera ----------------------------------------------------------------------------------
@@ -188,15 +201,15 @@ function Main({ s, update }) {
     try {
       toPage("grid", { visible: false }, t.id);
       toPage("cal:begin", {}, t.id);
-      caption("Look at the black dot");
-      await speak("Look at the black dot and follow it with your eyes. Keep your head still.");
+      caption("Look at the dot");
+      await speak("Look at the dot and follow it with your eyes. Keep your head still.");
       if (!(await gazeRef.current.waitForFace(800, 20_000))) throw new Error("I can't see your face. Check the light and the camera, then try again.");
       caption("");
       const said = { trace: false, validate: false };
       const r = await gazeRef.current.calibrate((target, phase, info) => {
         toPage("cal:show", { target, phase, info }, t.id);
         if (phase === "trace" && !said.trace) { said.trace = true; caption("Follow the dot as it glides"); speak("Now follow it as it glides."); setTimeout(() => caption(""), 2500); }
-        if (phase.startsWith("validate") && !said.validate) { said.validate = true; caption("Quick check: look at each hollow dot"); speak("Nearly done. Look at each hollow dot."); }
+        if (phase.startsWith("validate") && !said.validate) { said.validate = true; caption("Quick check: look at each dot"); speak("Nearly done. Look at each dot."); }
       });
       setCalResult(r);
       speak(r.quality === "poor" ? `Calibration was shaky: ${r.hits} of ${r.total} checks. You may want to recalibrate.` : `Calibration ${r.quality}. ${r.hits} of ${r.total} checks landed.`);
@@ -234,27 +247,32 @@ function Main({ s, update }) {
   }, [tab?.url, n, s.onboarded, running, refreshActions]); // eslint-disable-line
 
   // ---- run an action ---------------------------------------------------------------------------
+  const push = useCallback((item) => setRun((r) => (r ? { ...r, thread: [...r.thread, item] } : r)), []);
   const confirm = useCallback((question) => new Promise((resolve) => {
     let settled = false;
+    push({ type: "assistant", text: question });
     const done = (v) => {
       if (settled) return;
       settled = true; confirmRef.current = null; setConfirmQ(null);
+      push({ type: "user", text: v ? "Yes" : "No" });
       speak(v ? "Okay." : "Okay, I won't."); resolve(v);
     };
     setConfirmQ({ question, resolve: done });
     speak(`${question} Long-blink on the left for yes, or on the right for no.`);
-  }), []);
+  }), [push]);
 
   const ask = useCallback((question, options) => new Promise((resolve) => {
     let settled = false;
+    push({ type: "assistant", text: question });
     const done = (v) => {
       if (settled) return;
       settled = true; confirmRef.current = null; setConfirmQ(null);
+      if (v) push({ type: "user", text: v });
       if (v) speak(`Okay, ${v}.`); resolve(v || null);
     };
     setConfirmQ({ question, options, resolve: done });
     speak(`${question} ${options.join(", or ")}.`);
-  }), []);
+  }), [push]);
 
   const runAction = useCallback(async (action, idx = -1) => {
     if (runningRef.current) return;
@@ -263,23 +281,27 @@ function Main({ s, update }) {
     if (!sRef.current.hKey) { setToast("Add your H Company key in Settings to run agents."); setShowSettings(true); return; }
     const ctl = new AbortController(); abortRef.current = ctl;
     runningRef.current = true;
-    setRun({ action, idx, events: [], status: "running", answer: null, waiting: null });
+    setRun({ action, idx, thread: [
+      { type: "user", text: action.task },
+      ...(action.steps?.length ? [{ type: "assistant", text: "Here's my plan:", plan: action.steps }] : []),
+    ], status: "running", answer: null, waiting: null });
     speak(`Starting: ${action.title}.`);
     const onEvent = (ev) => setRun((r) => {
       if (!r) return r;
       if (ev.kind === "wait") return { ...r, waiting: ev.seconds };
       if (ev.kind !== "step") return { ...r, waiting: null };
-      const events = [...r.events];
-      const k = events.findIndex((e) => e.step === ev.step && e.name === ev.name);
-      if (k >= 0) events[k] = ev; else events.push(ev);
-      return { ...r, events, waiting: null };
+      const thread = [...r.thread];
+      const k = thread.findIndex((e) => e.type === "step" && e.step === ev.step && e.name === ev.name);
+      const item = { type: "step", step: ev.step, name: ev.name, label: ev.label, state: ev.state, result: ev.result };
+      if (k >= 0) thread[k] = item; else thread.push(item);
+      return { ...r, thread, waiting: null };
     });
     try {
       const res = await runAgent({ tabId: t.id, action, settings: sRef.current, signal: ctl.signal, onEvent, confirm, ask });
-      setRun((r) => ({ ...r, status: res.ok ? "done" : "stopped", answer: res.answer }));
+      setRun((r) => ({ ...r, status: res.ok ? "done" : "stopped", answer: res.answer, thread: [...r.thread, { type: "assistant", text: res.answer, final: true, bad: !res.ok }] }));
       speak(res.answer);
     } catch (e) {
-      setRun((r) => ({ ...r, status: "error", answer: e.message }));
+      setRun((r) => ({ ...r, status: "error", answer: e.message, thread: [...r.thread, { type: "assistant", text: e.message, final: true, bad: true }] }));
       speak("Sorry, the agent hit a problem.");
     } finally {
       runningRef.current = false; abortRef.current = null;
@@ -406,7 +428,7 @@ function Main({ s, update }) {
               </div>
               {(gaze.status === "ready" || gaze.status === "tracking") && !gaze.calibrated && <div style={{ marginTop: 8 }}><DistanceMeter distance={gaze.distance} /></div>}
               {mode !== "off" && !gaze.calibrated && <p className="muted" style={{ marginTop: 8 }}>Calibrate first to see the grid on the page.</p>}
-              {mode === "control" && gaze.calibrated && <p className="muted" style={{ marginTop: 8 }}>Look at a tile on the page, <b>long-blink</b> to pick it, <b>long-blink again</b> to start. Or <b>blink 3 times quickly</b> and say your task.</p>}
+              {mode === "control" && gaze.calibrated && <p className="muted" style={{ marginTop: 8 }}>Look at a tile on the page, <b>long-blink</b> to pick it, <b>long-blink again</b> to start. <b>Blink twice quickly</b> to show or hide this menu, or <b>blink 3 times quickly</b> and say your task.</p>}
               {calError && <p className="err">{calError}</p>}
               {gaze.error && <p className="err">{String(gaze.error.message || gaze.error)}</p>}
               {camError && <p className="err">{camError}</p>}
@@ -458,19 +480,27 @@ function Main({ s, update }) {
   );
 }
 
-function ChoiceBox({ q, gazeOn }) {
+function Composer({ q, gazeOn }) {
   const [text, setText] = useState("");
-  return (
-    <div className="confirm">
-      <p>{q.question}</p>
-      <div className="row" style={{ flexWrap: "wrap" }}>
-        {q.options.map((o) => <button key={o} className="btn primary" onClick={() => q.resolve(o)}>{o}</button>)}
+  if (!q.options) {
+    return (
+      <div className="composer">
+        <div className="chips">
+          <button className="chip-btn primary" onClick={() => q.resolve(true)}>Yes</button>
+          <button className="chip-btn" onClick={() => q.resolve(false)}>No</button>
+        </div>
+        {gazeOn && <p className="muted">Or long-blink on the left of the page for Yes, right for No.</p>}
       </div>
-      <form className="ask" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); if (text.trim()) q.resolve(text.trim()); }}>
-        <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Or type your own answer…" aria-label="Your answer" />
+    );
+  }
+  return (
+    <div className="composer">
+      <div className="chips">{q.options.map((o) => <button key={o} className="chip-btn primary" onClick={() => q.resolve(o)}>{o}</button>)}</div>
+      <form className="ask" onSubmit={(e) => { e.preventDefault(); if (text.trim()) q.resolve(text.trim()); }}>
+        <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Or type your own answer…" aria-label="Your answer" autoFocus />
         <button type="submit" className="icon-btn on" disabled={!text.trim()} aria-label="Send answer"><Icon name="send" /></button>
       </form>
-      {gazeOn && <p className="muted" style={{ margin: "8px 0 0" }}>Or look at a tile on the page and long-blink to pick it.</p>}
+      {gazeOn && <p className="muted">Or look at a tile on the page and long-blink to pick it.</p>}
     </div>
   );
 }
@@ -478,9 +508,9 @@ function ChoiceBox({ q, gazeOn }) {
 function RunCard({ run, confirmQ, onStop, onClose, gazeOn }) {
   const running = run.status === "running";
   const list = useRef(null);
-  useEffect(() => { list.current?.scrollTo({ top: 1e6, behavior: "smooth" }); }, [run.events.length]);
+  useEffect(() => { list.current?.scrollTo({ top: 1e6, behavior: "smooth" }); }, [run.thread.length, confirmQ]);
   return (
-    <section className="glass card" aria-label="Agent run" aria-live="polite">
+    <section className="glass card chat" aria-label="Agent run" aria-live="polite">
       <div className="actions-head">
         <div>
           <h3>{running ? "Agent working" : run.status === "done" ? "Done" : run.status === "error" ? "Problem" : "Stopped"}</h3>
@@ -488,29 +518,29 @@ function RunCard({ run, confirmQ, onStop, onClose, gazeOn }) {
         </div>
         {running ? <button className="btn small danger" onClick={onStop}><Icon name="stop" /> Stop</button> : <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>}
       </div>
-      {run.action.steps?.length > 0 && <ol className="plan">{run.action.steps.map((p, i) => <li key={i}>{p}</li>)}</ol>}
-      <ul className="timeline" ref={list}>
-        {run.events.map((e) => (
-          <li key={`${e.step}-${e.name}`} className={e.state}>
-            <span className="ic">{e.state === "done" ? "✓" : e.state === "error" ? "!" : e.step}</span>
-            <div><div>{e.label}</div>{e.state === "error" && e.result && <div className="why">{e.result}</div>}</div>
-          </li>
-        ))}
-        {running && !confirmQ && <li className="doing"><span className="ic">…</span><div>{run.waiting ? `Rate limited, retrying in ${run.waiting}s` : "Holo is looking at the page…"}</div></li>}
-      </ul>
-      {confirmQ?.options && <ChoiceBox q={confirmQ} gazeOn={gazeOn} />}
-      {confirmQ && !confirmQ.options && (
-        <div className="confirm">
-          <p>{confirmQ.question}</p>
-          <div className="row">
-            <button className="btn primary" onClick={() => confirmQ.resolve(true)}>Yes</button>
-            <button className="btn" onClick={() => confirmQ.resolve(false)}>No</button>
-          </div>
-          {gazeOn && <p className="muted" style={{ margin: "8px 0 0" }}>Or long-blink on the left of the page for Yes, right for No.</p>}
-        </div>
-      )}
-      {run.answer && <div className={`answer ${run.status === "done" ? "" : "bad"}`}>{run.answer}</div>}
-      {running && gazeOn && <p className="muted" style={{ marginTop: 8 }}>Long-blink to stop.</p>}
+      <div className="thread" ref={list}>
+        {run.thread.map((m, i) => {
+          if (m.type === "step") {
+            return (
+              <div key={`s${i}`} className={`step ${m.state}`}>
+                <span className="ic">{m.state === "done" ? "✓" : m.state === "error" ? "!" : m.step}</span>
+                <div><div>{m.label}</div>{m.state === "error" && m.result && <div className="why">{m.result}</div>}</div>
+              </div>
+            );
+          }
+          return (
+            <div key={`m${i}`} className={`msg ${m.type} ${m.final ? (m.bad ? "bad" : "final") : ""}`}>
+              <div className="bubble">
+                {m.text}
+                {m.plan && <ol>{m.plan.map((p, k) => <li key={k}>{p}</li>)}</ol>}
+              </div>
+            </div>
+          );
+        })}
+        {running && !confirmQ && <div className="step doing"><span className="ic">…</span><div>{run.waiting ? `Rate limited, retrying in ${run.waiting}s` : "Holo is looking at the page…"}</div></div>}
+      </div>
+      {confirmQ && <Composer q={confirmQ} gazeOn={gazeOn} />}
+      {running && gazeOn && !confirmQ && <p className="muted" style={{ marginTop: 8 }}>Long-blink to stop.</p>}
     </section>
   );
 }
