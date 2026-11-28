@@ -30,6 +30,27 @@ Built at the H Company hackathon in London on 28 November 2026.
 
 ---
 
+## Tech stack
+
+Glance is one Chrome extension. The webcam tells us where you look, the grid turns that into a choice, Holo carries the choice out and Voxtral gives it a voice.
+
+```text
+webcam ──► MediaPipe + WebEyeTrack ──► gaze grid + long blink ──► Holo agent ──► clicks and typing in Chrome
+               where you look               what you want        how to do it
+```
+
+| Part | What it does | Built with |
+|---|---|---|
+| **Vision** | Finds where you look with the laptop's own webcam. It runs on the laptop, so no video leaves it. | [MediaPipe](https://ai.google.dev/edge/mediapipe) Face Landmarker finds the eyes. [WebEyeTrack](https://github.com/RedForestAI/WebEyeTrack) and its BlazeGaze model turn them into a point on screen, running on TensorFlow.js. |
+| **Gaze grid** | Puts 4 or 9 big tiles over the page. Looking at a tile highlights it and a long blink picks it. | A content script that draws in a Shadow DOM. The One Euro filter keeps the gaze steady. |
+| **Agent** | Reads the page and suggests what you can do there. When you pick a tile it does the work step by step. | [H Company Holo](https://hcompany.ai) (Holo3.1 by default, Holo4 selectable). It clicks and types through the Chrome DevTools Protocol (`chrome.debugger`). |
+| **Voice** | Turns a spoken task into text and reads each step aloud. | [Mistral Voxtral](https://mistral.ai) transcription and text to speech. |
+| **App** | The side panel and the extension itself. | React 19, Vite 7 and Chrome Manifest V3. |
+
+The details, with diagrams, are in [Under the hood](#under-the-hood). Credits and licences are in [Stack and credits](#stack-and-credits).
+
+---
+
 ## How it works for the user
 
 Four gestures cover everything. A screen never reacts to raw gaze alone.
