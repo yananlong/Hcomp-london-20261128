@@ -1,12 +1,13 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useDwellEngine } from "./dwell.jsx";
-import { Grid, Cell } from "./Grid.jsx";
+import { Grid, Cell, Panel } from "./Grid.jsx";
 import { BANKS, COMMAND_CELLS, tileOf } from "./banks.js";
 
 /*
  * Overlay — the 3 × 3 answer board that floats over the website the assistant is working on (PR #9,
- * redrawn in the Glance language). Frosted tiles coloured by row meaning (positive green, neutral sand,
- * negative red, from the feeling palette); the page stays visible behind them; the tile you look at turns solid.
+ * redrawn in the Glance language). Everything lives inside the 3 × 3 grid: eight answers around a centre cell
+ * that holds the context (mode · bank, the question, or what you just said). The centre is not a target, so it
+ * is a safe place to rest your eyes. The page behind is blurred; tiles are solid, coloured by row meaning.
  *
  *   <Overlay ref={ui} input={inputRef} question={q} onSay={fn} />
  *   ui.current.select()   long blink   → choose the answer you're looking at
@@ -17,14 +18,14 @@ import { BANKS, COMMAND_CELLS, tileOf } from "./banks.js";
  */
 
 const Mark = ({ tone }) => (
-  <svg className="ov-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg className="ov-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {tone === "up" && <path d="M6 15l6-6 6 6" />}
     {tone === "level" && <path d="M6 12h12" />}
     {tone === "down" && <path d="M6 9l6 6 6-6" />}
   </svg>
 );
 const Chevron = ({ dir }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={dir === "left" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
   </svg>
 );
@@ -58,6 +59,9 @@ export const Overlay = forwardRef(function Overlay(
     [COMMAND_CELLS.tell]: { label: "Tell", run: tell },
   };
   const say = (t) => { setSaid(t.label); onSay?.({ bank: B.id, mode: B.mode, label: t.label }); };
+  // "You said …" shows for 2.5 s, then the centre returns to the question. Changing bank clears it at once.
+  useEffect(() => { if (!said) return; const t = setTimeout(() => setSaid(null), 2500); return () => clearTimeout(t); }, [said]);
+  useEffect(() => setSaid(null), [bank]);
 
   return (
     <div ref={rootRef} className={`glance-overlay ${hidden ? "is-hidden" : ""}`}>
@@ -67,19 +71,16 @@ export const Overlay = forwardRef(function Overlay(
           <Cell n={3} cell={String(COMMAND_CELLS.hide)} className="ov-show" onSelect={show} command={{ label: "Show", run: show }} />
         </div>
       ) : (
-        <>
-          <header className={`ov-bar ${B.mode}`}>
-            <span className="ov-mode">{B.mode === "ask" ? "Asking" : "Telling"}</span>
-            <nav className="ov-banks" aria-label="Banks">
-              {banks.map((b, i) => <span key={b.id} className={i === bank ? "on" : ""}>{b.name}</span>)}
-            </nav>
-            <span className="ov-said" key={said ?? question ?? ""}>
-              {said ? <>You said <b>{said}</b></> : question ?? ""}
-            </span>
-          </header>
           <div className="ov-board" key={B.id}>
             <Grid n={3} label={B.name}>
+              <Panel n={3} cell="4" className="ov-status">
+                <span className="ov-kicker">{B.mode === "ask" ? "Asking" : "Telling"}<i />{B.name}</span>
+                {said
+                  ? <span className="ov-said" key={said}>You said <b>{said}</b></span>
+                  : <span className="ov-question">{question ?? ""}</span>}
+              </Panel>
               {B.tiles.map((raw, i) => {
+                if (raw == null) return null; // the centre cell is the context panel
                 const t = tileOf(raw, i);
                 return (
                   <Cell key={i} n={3} cell={String(i)} className={`ov-tile ${t.tone}`}
@@ -90,7 +91,6 @@ export const Overlay = forwardRef(function Overlay(
               })}
             </Grid>
           </div>
-        </>
       )}
       <div ref={engine.lightRef} className="light" aria-hidden="true" />
     </div>

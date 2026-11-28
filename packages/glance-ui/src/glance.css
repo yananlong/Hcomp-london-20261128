@@ -13,6 +13,14 @@
   --pos: #B2E3C3; --pos-strong: #3DB46E;
   --neu: #E8DFCB; --neu-strong: #C9BB9B;
   --neg: #F7B0A6; --neg-strong: #EC5D4F;
+  /* The same meanings as soft white → colour gradients in OKLCH (perceptually even, like Tailwind's palette).
+     Wash = at rest; strong = looked at. Ink text stays ≥ 7:1 on all of them. */
+  --pos-wash: linear-gradient(160deg, oklch(99.4% 0.004 150) 15%, oklch(94.5% 0.045 155));
+  --pos-wash-strong: linear-gradient(160deg, oklch(96.5% 0.03 155) 0%, oklch(86% 0.105 155));
+  --neu-wash: linear-gradient(160deg, oklch(99.4% 0.004 85) 15%, oklch(95% 0.022 85));
+  --neu-wash-strong: linear-gradient(160deg, oklch(97% 0.015 85) 0%, oklch(88.5% 0.045 85));
+  --neg-wash: linear-gradient(160deg, oklch(99.4% 0.004 30) 15%, oklch(94.5% 0.04 28));
+  --neg-wash-strong: linear-gradient(160deg, oklch(96.5% 0.025 28) 0%, oklch(86% 0.09 28));
   /* Utility-window minimalism (Muji / Swiss): solid surfaces, hairline strokes, small radii, everything on the grid.
      The gaze glow is the only colour that carries no meaning: it just shows where you are looking. */
   --hair: rgba(20, 20, 20, .14);         /* 1px hairline */
@@ -54,7 +62,7 @@ button { font: inherit; }
 
 /* ---------- the grid (placement is inline, from Grid.jsx areaOf) ---------- */
 .grid { display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); gap: var(--gap); min-height: 0; }
-.grid.g3 { --gap: 12px; --radius: 14px; }
+.grid.g3 { --gap: 10px; --radius: 18px; }
 .panel { min-width: 0; min-height: 0; }
 .panel.loading { border-radius: var(--radius); background: var(--rule); opacity: .5; display: flex; align-items: flex-end; padding: 32px 40px; font-size: 26px; color: var(--ink-2); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; } }
@@ -66,7 +74,7 @@ button { font: inherit; }
   box-shadow: inset 0 0 0 1px var(--edge), var(--lift);
   transition: background .15s, box-shadow .15s;
 }
-.target[data-on], .target[data-look] { box-shadow: inset 0 0 0 2px var(--ink); }
+.target[data-on], .target[data-look] { box-shadow: inset 0 0 0 1.5px var(--ink), 0 6px 18px -8px rgba(20, 20, 20, .25); }
 /* Looked at: registration corner marks, like a viewfinder on a notebook page. */
 .target::before {
   content: none; position: absolute; inset: 14px; pointer-events: none; opacity: 0; transform: scale(1.04);
@@ -82,11 +90,11 @@ button { font: inherit; }
 .target[data-look]::before { opacity: 1; transform: none; }
 /* Long-blink / dwell progress: a ruler that fills along the bottom edge. */
 .target .fill {
-  position: absolute; left: 0; bottom: 0; height: 5px; width: calc(var(--p, 0) * 100%); pointer-events: none;
-  background: currentColor;
+  position: absolute; left: 0; bottom: 0; height: 4px; width: calc(var(--p, 0) * 100%); pointer-events: none;
+  background: var(--ink); border-radius: 0 2px 2px 0;
 }
 .target.chosen { box-shadow: inset 0 0 0 3px currentColor; }
-.target svg { width: 1em; height: 1em; flex: none; }
+.target svg, .cmd svg { width: 1em; height: 1em; flex: none; stroke-width: 1.6; } /* thin strokes, like SF Symbols light */
 .lbl { display: flex; align-items: center; justify-content: center; gap: 20px; height: 100%; }
 
 .go { background: var(--ink); color: var(--paper); box-shadow: none; }
@@ -187,8 +195,8 @@ mark { padding: 0 .18em .04em; border-radius: 10px; font-weight: 500; }
   background: radial-gradient(closest-side, var(--gaze-a), var(--gaze-b) 55%, transparent);
   filter: blur(10px); mix-blend-mode: multiply; /* multiply only ever darkens, so text contrast never drops */ opacity: 0; transition: opacity .2s; will-change: transform;
 }
-/* One indicator at a time: on a target, the corner marks show where you are looking, so the glow steps back. */
-.glance-overlay:has([data-look]) .light, .app:has([data-look]) .light, .glance:has([data-look]) ~ .light { opacity: 0 !important; }
+/* No gaze glow: the looked-at target is the only indicator. (Debug mode shows a dot.) */
+.light { background: none !important; filter: none !important; }
 .debug .light::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--bad); }
 
 /* ---------- calibration (paper + ink) ---------- */
@@ -300,14 +308,14 @@ mark { padding: 0 .18em .04em; border-radius: 10px; font-weight: 500; }
 .cmd {
   /* A quiet utility button, like a menu item: no border, soft fill, ink when the target is looked at. */
   position: absolute; left: 50%; bottom: 16px; translate: -50% 0;
-  display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 9px;
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 10px; font-weight: 400 !important;
   background: var(--fill); color: var(--ink); box-shadow: none;
   font-size: 19px; font-weight: 500; white-space: nowrap; transition: background .2s, color .2s;
 }
 .cmd svg { width: 18px; height: 18px; }
 .cmd-dots { display: inline-flex; gap: 4px; }
 .cmd-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.target[data-look] .cmd { background: var(--ink); color: var(--paper); }
+.target[data-look] .cmd { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--hair), 0 1px 3px rgba(20, 20, 20, .12); }
 .target.commanded { animation: press .45s var(--spring); }
 .target.commanded .cmd { animation: pop .45s var(--spring); }
 

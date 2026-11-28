@@ -3,7 +3,7 @@ html, body, #root { height: 100%; margin: 0; }
 body { overflow: hidden; background: #F2EFE8; font-family: "Inclusive Sans", system-ui, sans-serif; color: #141414; -webkit-font-smoothing: antialiased; }
 
 .page { position: fixed; inset: 0; font-size: 1.3vw; }
-.page *, .panel * { box-sizing: border-box; }
+.page *, .op-panel * { box-sizing: border-box; }
 .page-bar { height: 4.6vw; background: #F8F6F1; color: #141414; border-bottom: 1px solid rgba(20,20,20,.14); display: flex; align-items: center; gap: 2.6vw; padding: 0 3vw; }
 .page-bar b { font-size: 1.7vw; font-weight: 700; margin-right: auto; }
 .page-main { display: grid; grid-template-columns: 1.55fr 1fr; gap: 2.4vw; padding: 3vw 9vw; align-items: start; }
@@ -19,18 +19,18 @@ body { overflow: hidden; background: #F2EFE8; font-family: "Inclusive Sans", sys
 .page-sum p span { color: #3F3C38; }
 
 /* Operator panel (key D). Sits above the overlay; it is for the person helping, not a gaze target. */
-.panel {
+.op-panel {
   position: fixed; right: 16px; top: calc(11% + 12px); z-index: 2147483100; width: min(340px, 40vw);
   background: rgb(20 20 20 / .93); color: #f2efe8; border-radius: 14px; padding: 14px 16px;
   font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-.panel b { color: #b2e3c3; font-weight: 500; }
-.panel button {
+.op-panel b { color: #b2e3c3; font-weight: 500; }
+.op-panel button {
   margin-top: 10px; width: 100%; padding: 9px 12px; border-radius: 9px; border: 1px solid #f2efe8; cursor: pointer;
   background: #f2efe8; color: #141414; font: 600 14px/1.2 "Inclusive Sans", system-ui, sans-serif;
 }
-.panel button:disabled { opacity: .6; cursor: progress; }
-.panel button:focus-visible { outline: 2px solid #b2e3c3; outline-offset: 2px; }
-.panel-keys { margin-top: 8px; opacity: .75; }
-.panel-err { color: #f7b0a6; }
-.panel ol { margin: 8px 0 0; padding: 8px 0 0 18px; border-top: 1px solid rgb(255 255 255 / .14); }
+.op-panel button:disabled { opacity: .6; cursor: progress; }
+.op-panel button:focus-visible { outline: 2px solid #b2e3c3; outline-offset: 2px; }
+.op-panel-keys { margin-top: 8px; opacity: .75; }
+.op-panel-err { color: #f7b0a6; }
+.op-panel ol { margin: 8px 0 0; padding: 8px 0 0 18px; border-top: 1px solid rgb(255 255 255 / .14); }
