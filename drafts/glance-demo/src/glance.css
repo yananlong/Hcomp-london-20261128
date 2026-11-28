@@ -212,52 +212,6 @@ mark { padding: 0 .18em .04em; border-radius: 10px; font-weight: 500; }
   .target, .light, .dist-needle { transition: none; }
 }
 
-/* ---------- Kahoot-style tiles ----------
-   Flat, saturated, with a chunky bottom edge that "presses in" when chosen. One colour and one shape per
-   screen quadrant (the same four hues as the feelings: red, yellow, blue, green), so a tile is recognisable
-   by colour, shape and place. Each tile also sounds its own note: C major, top-left = C. */
-:root {
-  --k0: #D8352A; --k0e: #96201A; --k0i: #fff;
-  --k1: #FFC233; --k1e: #B88500; --k1i: #141414;
-  --k2: #1F5FD0; --k2e: #123F94; --k2i: #fff;
-  --k3: #178043; --k3e: #0E5429; --k3i: #fff;
-  --edge: rgba(0, 0, 0, .3);
-  --shape-tri: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 12 L90 82 H10 Z'/></svg>");
-  --shape-dia: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 6 L94 50 L50 94 L6 50 Z'/></svg>");
-  --shape-cir: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42'/></svg>");
-  --shape-sqr: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='12' y='12' width='76' height='76' rx='6'/></svg>");
-}
-.target { border-radius: 20px; box-shadow: 0 10px 0 var(--edge); transform: translateY(0); transition: transform .08s, box-shadow .08s, background .15s; }
-.target[data-on] { box-shadow: 0 10px 0 var(--edge), inset 0 0 0 6px currentColor; }
-.target.chosen { transform: translateY(8px); box-shadow: 0 2px 0 var(--edge), inset 0 0 0 18px currentColor; }
-.target:active { transform: translateY(8px); box-shadow: 0 2px 0 var(--edge); }
-.go[data-on] { box-shadow: 0 10px 0 var(--edge), 0 0 0 6px var(--paper), 0 0 0 12px var(--ink); }
-.go.chosen { box-shadow: 0 2px 0 var(--edge); }
-.fam[data-on], .word[data-on] { box-shadow: 0 10px 0 var(--edge), inset 0 0 0 6px var(--ink); }
-.fam.chosen, .word.chosen { box-shadow: 0 2px 0 var(--edge), inset 0 0 0 18px var(--ink); }
-
-/* plain tiles take their quadrant colour (the feeling tiles keep their own) */
-.target[data-q="0"]:not(.fam):not(.word):not(.go) { background: var(--k0); color: var(--k0i); }
-.target[data-q="1"]:not(.fam):not(.word):not(.go) { background: var(--k1); color: var(--k1i); }
-.target[data-q="2"]:not(.fam):not(.word):not(.go) { background: var(--k2); color: var(--k2i); }
-.target[data-q="3"]:not(.fam):not(.word):not(.go) { background: var(--k3); color: var(--k3i); }
-.target[data-q="2 3"]:not(.fam) { background: var(--k2); color: var(--k2i); }
-.target[data-q]:not(.go) .fill { background: currentColor; opacity: .85; }
-.opt p { color: inherit; opacity: .85; }
-.opt, .back, .again { font-weight: 700; }
-
-/* shape badge: red triangle, yellow diamond, blue circle, green square */
-.target[data-q]::before {
-  content: ""; position: absolute; top: 24px; right: 28px; width: 48px; height: 48px; background: currentColor; opacity: .55;
-  -webkit-mask: var(--shape) center / contain no-repeat; mask: var(--shape) center / contain no-repeat;
-}
-.target[data-q^="0"] { --shape: var(--shape-tri); } .target[data-q^="1"] { --shape: var(--shape-dia); }
-.target[data-q^="2"] { --shape: var(--shape-cir); } .target[data-q^="3"] { --shape: var(--shape-sqr); }
-.target[data-q="2 3"]::before, .go::before { display: none; }
-/* on the family tiles the words sit in the outer corner, so the badge goes in the inner one */
-.fam.q0::before { top: auto; right: 28px; bottom: 24px; } .fam.q1::before { top: auto; right: auto; left: 28px; bottom: 24px; }
-.fam.q2::before { top: 24px; right: 28px; } .fam.q3::before { top: 24px; right: auto; left: 28px; }
-
 /* calibration extras: language, finish options, the left/right blink hint */
 .cal-langs { display: flex; flex-wrap: wrap; gap: 10px; }
 .cal-langs button { padding: 8px 18px; border-radius: 999px; border: 2px solid var(--rule-strong); background: transparent; color: var(--ink); font-size: 20px; cursor: pointer; }

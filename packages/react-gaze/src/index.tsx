@@ -1,4 +1,4 @@
-import { playCellTone, cellNote } from "./sound";
+import { playCellTone } from "./sound";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GazeEngine, type StepOut, type TargetFn } from "./engine";
 import { convertVideoFrameToImageData } from "./vendor/webeyetrack/utils/misc";
@@ -684,54 +684,26 @@ export function DistanceTuner({ gaze }: { gaze: Pick<ReturnType<typeof useGaze>,
   );
 }
 
-// Kahoot-style tiles: flat saturated colour, a shape, a chunky "button" edge. Colours cycle red, blue, yellow, green.
-const TILES = [
-  { bg: "#E21B3C", edge: "#A5122B", shape: "M50 14 L88 80 H12 Z" },                       // triangle
-  { bg: "#1368CE", edge: "#0C4A96", shape: "M50 10 L90 50 L50 90 L10 50 Z" },            // diamond
-  { bg: "#D89E00", edge: "#9F7300", shape: "M50 14 A36 36 0 1 1 49.9 14 Z" },            // circle
-  { bg: "#26890C", edge: "#1A6008", shape: "M18 18 H82 V82 H18 Z" },                     // square
-];
-
 /**
- * Shows the screen grid as Kahoot-style tiles (when `tiles`) or just highlights the cell you are looking
- * at. Closing your eyes for `longBlinkMs` fills it and selects it (and plays the cell's note). Non-interactive
- * overlay (pointer-events: none).
+ * Highlights the cell you are looking at. Closing your eyes for `longBlinkMs` fills it and selects it
+ * (and plays the cell's note). Non-interactive overlay (pointer-events: none).
  */
 export function GazeQuadrants({
-  gaze, labels, enabled = true, tiles = false,
-}: { gaze: Pick<ReturnType<typeof useGaze>, "quadrant" | "blinkProgress" | "selected" | "calibrated"> & { grid?: GridSize }; labels?: string[]; enabled?: boolean; tiles?: boolean }) {
+  gaze, labels, enabled = true,
+}: { gaze: Pick<ReturnType<typeof useGaze>, "quadrant" | "blinkProgress" | "selected" | "calibrated"> & { grid?: GridSize }; labels?: string[]; enabled?: boolean }) {
   if (!enabled || !gaze.calibrated) return null;
   const n: GridSize = gaze.grid ?? 2;
   const cells = Array.from({ length: n * n }, (_, i) => i);
   const ex = axisEdges(n, "x"), ey = axisEdges(n, "y");
   const text = (q: number) => labels?.[q] ?? cellName(q, n).replace(/^./, (c) => c.toUpperCase()).replace("-", " ");
   return (
-    <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 2147483000, pointerEvents: "none", padding: tiles ? 10 : 0, boxSizing: "border-box" }}>
-      <div style={{ position: "relative", width: "100%", height: "100%" }}>
+    <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 2147483000, pointerEvents: "none" }}>
       {cells.map((q) => {
         const active = gaze.quadrant === q;
         const sel = gaze.selected?.quadrant === q ? gaze.selected.at : 0;
-        const k = TILES[q % 4];
-        const box = { position: "absolute", left: `${ex[q % n] * 100}%`, width: `${(ex[q % n + 1] - ex[q % n]) * 100}%`, top: `${ey[Math.floor(q / n)] * 100}%`, height: `${(ey[Math.floor(q / n) + 1] - ey[Math.floor(q / n)]) * 100}%`, boxSizing: "border-box" } as const;
-        if (tiles) return (
-          <div key={q} style={{ ...box, padding: 6 }}>
-            <div style={{
-              position: "relative", overflow: "hidden", width: "100%", height: "100%", borderRadius: 14, background: k.bg, color: "#fff",
-              boxShadow: active ? `0 3px 0 ${k.edge}, 0 0 0 5px #fff, 0 0 0 9px #111` : `0 9px 0 ${k.edge}`,
-              transform: active ? "translateY(6px) scale(1.01)" : "none", opacity: active || gaze.quadrant === null ? 1 : 0.78,
-              transition: "transform .12s, box-shadow .12s, opacity .12s", display: "flex", alignItems: "center", justifyContent: "center",
-            }}>
-              <svg viewBox="0 0 100 100" style={{ position: "absolute", left: 14, top: 12, width: n === 3 ? 44 : 64, height: n === 3 ? 44 : 64, opacity: 0.92 }}><path d={k.shape} fill="#fff" /></svg>
-              <span style={{ font: `700 ${n === 3 ? 30 : 44}px system-ui, sans-serif`, textShadow: "0 2px 0 rgba(0,0,0,.25)" }}>{text(q)}</span>
-              <span style={{ position: "absolute", right: 14, bottom: 8, font: "600 18px system-ui, sans-serif", opacity: 0.8 }}>{cellNote(q)}</span>
-              {active && gaze.blinkProgress > 0 && <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${gaze.blinkProgress * 100}%`, background: "rgba(255,255,255,.4)" }} />}
-              {sel > 0 && <div key={sel} style={{ position: "absolute", inset: 0, background: "#fff", animation: "gazeSelect .6s ease-out forwards" }} />}
-            </div>
-          </div>
-        );
         return (
           <div key={q} style={{
-            ...box,
+            position: "absolute", left: `${ex[q % n] * 100}%`, width: `${(ex[q % n + 1] - ex[q % n]) * 100}%`, top: `${ey[Math.floor(q / n)] * 100}%`, height: `${(ey[Math.floor(q / n) + 1] - ey[Math.floor(q / n)]) * 100}%`, boxSizing: "border-box",
             background: active ? "rgba(37,99,235,.16)" : "transparent",
             border: active ? "4px solid rgba(37,99,235,.9)" : "4px solid transparent",
             transition: "background .12s, border-color .12s", display: "flex", alignItems: "center", justifyContent: "center",
@@ -745,7 +717,6 @@ export function GazeQuadrants({
           </div>
         );
       })}
-      </div>
       <style>{"@keyframes gazeSelect{from{opacity:1}to{opacity:0}}"}</style>
     </div>
   );

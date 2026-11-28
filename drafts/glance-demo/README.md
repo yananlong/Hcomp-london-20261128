@@ -28,12 +28,25 @@ The BlazeGaze weights are served from `../gaze-demo/public/web`, so no copy is n
 1. Click **Start eye tracking** and follow the calibration journey (about 40 s). Or choose **Use mouse**.
 2. Look at a quadrant. It's highlighted, and a bar fills along its bottom. Then choose it in either way:
    - **Hold your gaze**: 1.5 s on the feeling screens, 1.2 s elsewhere.
-   - **Close your eyes for about a second** (long blink). This uses the quadrant you were looking at just before.
+   - **Close your eyes for 400 ms** (long blink). This uses the quadrant you were looking at just before.
 3. Safety rules:
    - Glances away under 250 ms don't reset progress.
    - After a choice there's a 600 ms pause.
    - A dwell can't start again until your gaze has moved about 150 px, so resting your eyes never selects twice.
-4. When the eyes are in use, the bar in the header shows head distance. It only shows words when you drift ("Move back", "Move closer").
+4. Every choice plays a short sine note for its tile: C major, top-left = C (D top-right, E bottom-left, F bottom-right).
+5. Sit about **1 m** from the screen; calibration checks for 80–125 cm.
+6. When the eyes are in use, the bar in the header shows head distance. It only shows words when you drift ("Move back", "Move closer").
+
+### Finishing calibration hands-free
+
+On the calibration result screen you can finish without the mouse (both are options on the intro screen, on by default):
+**say "done"** (Voxtral speech-to-text, in the chosen language), or **look left or right and blink**. The prompt is read aloud by Voxtral TTS.
+Pick the language on the intro screen: English, Français, Español, Deutsch, Italiano, Português (add more in `src/i18n.js`).
+Voice needs the local key-holding server (`VOXTRAL_API_KEY` in `.env`); without it the browser voice reads the prompt and the other two ways still work:
+
+```bash
+node drafts/chrome-extension/server/index.mjs   # port 8787; vite proxies /api to it
+```
 
 Operator keys: **M** mouse ↔ eyes · **C** recalibrate · **F** fullscreen · **R** restart · **D** debug panel
 (tracker status, current quadrant, blink progress, calibration score, and time-to-select for every choice).
