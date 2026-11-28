@@ -15,7 +15,7 @@ const LINES = {
   welcome: PRERENDERED.welcome,
   keys: PRERENDERED.keys,
   camera: "Next, I need your camera. Video never leaves this computer: the eye tracker runs right here in the browser. Sit about an arm's length from the screen with your face in good light. The meter turns green when you're in range.",
-  calibrate: "Now let's calibrate on this page. A black dot will rest in the corners and glide along the edges. Follow it with your eyes and keep your head still. It takes about forty seconds.",
+  calibrate: "Now let's calibrate on this page. A dot will rest in the corners and glide along the edges. Follow it with your eyes and keep your head still. It takes about forty seconds.",
   test: "Let's test it. Look at any tile on the page and it lights up. To select it, close your eyes for about half a second, then open them.",
   done: "You're all set. Choose four or nine actions. Look at one and do a long blink to pick it, then blink again to start. While an agent works, a long blink stops it.",
 };

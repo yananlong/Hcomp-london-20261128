@@ -201,15 +201,15 @@ function Main({ s, update }) {
     try {
       toPage("grid", { visible: false }, t.id);
       toPage("cal:begin", {}, t.id);
-      caption("Look at the black dot");
-      await speak("Look at the black dot and follow it with your eyes. Keep your head still.");
+      caption("Look at the dot");
+      await speak("Look at the dot and follow it with your eyes. Keep your head still.");
       if (!(await gazeRef.current.waitForFace(800, 20_000))) throw new Error("I can't see your face. Check the light and the camera, then try again.");
       caption("");
       const said = { trace: false, validate: false };
       const r = await gazeRef.current.calibrate((target, phase, info) => {
         toPage("cal:show", { target, phase, info }, t.id);
         if (phase === "trace" && !said.trace) { said.trace = true; caption("Follow the dot as it glides"); speak("Now follow it as it glides."); setTimeout(() => caption(""), 2500); }
-        if (phase.startsWith("validate") && !said.validate) { said.validate = true; caption("Quick check: look at each hollow dot"); speak("Nearly done. Look at each hollow dot."); }
+        if (phase.startsWith("validate") && !said.validate) { said.validate = true; caption("Quick check: look at each dot"); speak("Nearly done. Look at each dot."); }
       });
       setCalResult(r);
       speak(r.quality === "poor" ? `Calibration was shaky: ${r.hits} of ${r.total} checks. You may want to recalibrate.` : `Calibration ${r.quality}. ${r.hits} of ${r.total} checks landed.`);
