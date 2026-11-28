@@ -11,6 +11,29 @@ const MORE = { "🏨": "🛏️🌙", "✈️": "🧳🌍", "🚗": "🛣️🔑
 const withMore = (e) => (MORE[e] ? `${e}${MORE[e]}` : e);
 const A = (emoji, title, detail, task, steps, questions = [], flow) => ({ emoji: withMore(emoji), title, detail, task, steps, questions, flow });
 
+// Games: each tile presses keys straight into the page (no agent, no waiting). `keys` is a list of key
+// combos; `hold` is how long to hold them in ms. Keys follow the usual browser versions of each game.
+const G = (emoji, title, detail, keys, hold = 90) => ({ ...A(emoji, title, detail, `Press ${keys.join(" then ")}`, []), keys, hold, game: true });
+const TETRIS = {
+  4: [G("⬅️", "Left", "Move piece", ["ArrowLeft"]), G("➡️", "Right", "Move piece", ["ArrowRight"]), G("🔄", "Rotate", "Turn piece", ["ArrowUp"]), G("⏬", "Drop", "Hard drop", ["Space"])],
+  9: [G("⬅️", "Left", "Move piece", ["ArrowLeft"]), G("🔄", "Rotate", "Turn piece", ["ArrowUp"]), G("➡️", "Right", "Move piece", ["ArrowRight"]),
+      G("↩️", "Rotate back", "Counter-clockwise", ["z"]), G("⏬", "Hard drop", "Land now", ["Space"]), G("🔁", "Hold", "Swap piece", ["c"]),
+      G("⬇️", "Soft drop", "Faster", ["ArrowDown"], 400), G("⏸️", "Pause", "Stop the game", ["p"]), G("▶️", "Start", "Begin / retry", ["Enter"])],
+};
+const RUNNER = (jump, slide, extra) => ({
+  4: [G("⬅️", "Left", "Move / turn", ["ArrowLeft"]), G("➡️", "Right", "Move / turn", ["ArrowRight"]), G("🦘", jump, "Over obstacles", ["ArrowUp"]), G("🛹", slide, "Under obstacles", ["ArrowDown"])],
+  9: [G("↖️", "Tilt left", "Lean to the left", ["ArrowLeft"], 350), G("🦘", jump, "Over obstacles", ["ArrowUp"]), G("↗️", "Tilt right", "Lean to the right", ["ArrowRight"], 350),
+      G("⬅️", "Left", "Move / turn", ["ArrowLeft"]), G("🛹", slide, "Under obstacles", ["ArrowDown"]), G("➡️", "Right", "Move / turn", ["ArrowRight"]),
+      ...extra, G("▶️", "Start", "Play / retry", ["Enter"])],
+});
+const SUBWAY = RUNNER("Jump", "Roll", [G("🛼", "Hoverboard", "Double tap", ["Space"]), G("⏸️", "Pause", "Stop", ["Escape"])]);
+const TEMPLE = RUNNER("Jump", "Slide", [G("⚡", "Power-up", "Use boost", ["Space"]), G("⏸️", "Pause", "Stop", ["Escape"])]);
+const GAMES = [
+  { url: /tetris/i, kind: "Tetris", set: TETRIS },
+  { url: /subway[-_ ]?surf/i, kind: "Subway Surfers", set: SUBWAY },
+  { url: /temple[-_ ]?run/i, kind: "Temple Run", set: TEMPLE },
+];
+
 const SHOP = [
   A("🔎", "Find a product", "Search the shop", "Search this shop for the product I ask about, open the best match and tell me its price and rating.", ["Click the search box", "Type the product", "Open the best result"], ["What are you looking for?", "What is your budget?", "Any brand or size?"], "shop"),
   A("🛒", "Add to basket", "This item", "On this product page, choose any needed size or colour (ask me which), then press Add to basket / Add to cart.", ["Pick options", "Press Add to basket"], ["Which size or colour?", "How many?"]),
@@ -23,6 +46,7 @@ const SHOP = [
   A("🧾", "Order history", "My orders", "Open my orders / order history page.", ["Open the account menu", "Choose Orders"]),
 ];
 
+export const GAME_KINDS = () => GAMES.map((g) => g.kind);
 export const PRESETS = [
   { match: /(^|\.)(amazon\.[a-z.]+|ebay\.[a-z.]+|argos\.co\.uk|johnlewis\.com|etsy\.com|asos\.com|zalando\.[a-z.]+|walmart\.com|target\.com|bestbuy\.com|currys\.co\.uk|tesco\.com|ikea\.com|shopify\.com|aliexpress\.com|temu\.com)$/, actions: SHOP },
   {
@@ -109,9 +133,12 @@ const GENERIC = [
   A("🏠", "Home page", "Start over", "Go to this site's home page.", ["Click the logo or Home"]),
 ];
 
+const gameOf = (url) => GAMES.find((g) => g.url.test(url || ""));
 const siteOf = (url) => { let host = ""; try { host = new URL(url).hostname; } catch { /* not a URL */ } return PRESETS.find((x) => x.match.test(host)); };
 
 export function presetsFor(url, n) {
+  const g = gameOf(url);
+  if (g) return g.set[n === 9 ? 9 : 4];
   const p = siteOf(url);
   return (p ? [...p.actions, ...GENERIC] : GENERIC).slice(0, n);
 }
@@ -135,6 +162,7 @@ async function settled(tabId, signal, maxMs = 8000) {
  */
 export async function suggestActions({ tab, n, settings, signal }) {
   const presets = presetsFor(tab.url, n);
+  if (gameOf(tab.url)) return { actions: presets, source: "presets" }; // games: fixed controls, no Holo
   if (!settings.hKey) return { actions: presets, source: "presets" };
   try {
     const live = (await settled(tab.id, signal)) || tab;

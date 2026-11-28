@@ -3,6 +3,7 @@ import { useGaze } from "react-gaze-tracker";
 import { useSettings } from "../lib/storage.js";
 import { activeTab, ensureOverlay, isScriptable, toPage } from "../lib/page.js";
 import { suggestActions, presetsFor } from "../lib/suggest.js";
+import { pressKeys } from "../lib/game.js";
 import { runAgent } from "../lib/agent.js";
 import { speak, stopSpeaking, record, listen, cue } from "../lib/voice.js";
 import { Field, Icon, Segmented, GridGlyph, DistanceMeter } from "./ui.jsx";
@@ -79,6 +80,7 @@ function Main({ s, update }) {
       return;
     }
     if (modeRef.current !== "control" || !a) return;
+    if (a.keys) { toPage("select", { cell: q }); runActionRef.current(a, q); return; } // game keys fire on one blink
     if (armedRef.current === q) {
       setArmed(null); toPage("select", { cell: q });
       runActionRef.current(a, q);
@@ -284,6 +286,13 @@ function Main({ s, update }) {
   }), [push]);
 
   const runAction = useCallback(async (action, idx = -1) => {
+    if (action.keys) { // game control: press the keys right now, no agent
+      const t = await activeTab();
+      if (!t || !isScriptable(t.url)) return;
+      if (idx >= 0) toPage("select", { cell: idx });
+      try { await pressKeys(t.id, action.keys, action.hold); } catch (e) { setToast(`Couldn't press ${action.keys[0]}: ${e.message}`); }
+      return;
+    }
     if (runningRef.current) return;
     const t = await activeTab();
     if (!t || !isScriptable(t.url)) { setToast("Open a website first."); return; }

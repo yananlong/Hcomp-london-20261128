@@ -82,7 +82,7 @@ export class Page {
   async type(text) { await this.send("Input.insertText", { text }); }
 
   /** "Enter", "Tab", "Control+a", "Shift+Tab", "Meta+Enter", or a single character. */
-  async key(combo) {
+  async key(combo, holdMs = 0) {
     const parts = String(combo).split("+").map((s) => s.trim()).filter(Boolean);
     const key = parts.pop() || "Enter";
     const modifiers = parts.reduce((m, p) => m | (MOD[p] || 0), 0);
@@ -98,6 +98,7 @@ export class Page {
     const code = named ? (key === "Space" ? "Space" : key) : ch && /[a-z]/i.test(ch) ? `Key${ch.toUpperCase()}` : undefined;
     const keyName = key === "Space" ? " " : key;
     await this.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key: keyName, code, modifiers, windowsVirtualKeyCode: vk, text, unmodifiedText: text });
+    if (holdMs) await sleep(holdMs);
     await this.send("Input.dispatchKeyEvent", { type: "keyUp", key: keyName, code, modifiers, windowsVirtualKeyCode: vk });
   }
 
