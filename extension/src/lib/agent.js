@@ -43,6 +43,10 @@ export const TOOLS = [
   fn("ask_user", "Ask the user a yes/no question and wait. Required before booking, buying, sending a message, submitting a form or anything that cannot be undone.", {
     question: { type: "string", description: "Short yes/no question, e.g. 'Send \"On my way\" to Sam?'" },
   }, ["question"]),
+  fn("ask_choice", "Ask the user a clarifying question with 2-4 short answer options, and wait. Use it to gather missing details (dates, budget, preferences, which option) before acting. The user can also type a free answer.", {
+    question: { type: "string", description: "One short question, e.g. 'Which dates are you staying?'" },
+    options: { type: "array", items: { type: "string" }, description: "2 to 4 short likely answers, e.g. ['This weekend', 'Next week', 'Next month']" },
+  }, ["question", "options"]),
   fn("answer", "Finish the task and report back to the user", { content: { type: "string", description: "One or two short sentences for the user" } }, ["content"]),
 ];
 
@@ -51,8 +55,10 @@ function systemPrompt({ profile }) {
     "You are Glance, a browser agent working for a person who controls the computer with their eyes only. They picked a task; you carry it out on the web page in front of you, step by step, like a careful human.",
     "Each turn you get a screenshot of the browser viewport. Call exactly one tool per turn. Coordinates are integers in [0, 1000] relative to the screenshot (0,0 = top-left, 1000,1000 = bottom-right). Aim at the centre of the element.",
     "Rules:",
+    "- Do not rush. Before you act on a task that has open choices, gather the details first with ask_choice, one short question per turn: for example for a hotel ask about destination, dates, guests, budget, area and must-haves; for a message ask who and what tone; for a purchase ask size, colour or budget. Offer 2-4 likely options each time. Ask about 3 to 5 questions in total, skip anything the task, the profile or the page already answers, and never repeat a question. Then do the task using the answers. Skip questions only for trivial, fully specified tasks.",
     "- Close cookie banners and pop-ups that block the page (prefer Reject / Necessary only).",
     "- After typing into a search or autocomplete field, pick the suggestion that matches, or press Enter.",
+    "- Let the user steer at every real fork. When the page shows several candidates that differ in ways a person would care about (flights, hotels, cars, products, search results, time slots, seats, fares), do not pick one yourself: read the top 2-4 of them and call ask_choice with a short label for each, e.g. 'Ryanair 07:10, £42', then continue with the one they choose. Do the same for ambiguous filters and sort orders. Booking a flight, for example, should go: route, dates, passengers, cabin, then a choice between the best flights, then a choice of fare, and only then stop before payment.",
     "- Never enter passwords, payment card details or one-time codes; never pay. If login or payment is needed, stop and say so with answer.",
     "- Before anything that books, buys, sends a message, posts, submits a form or deletes, call ask_user. If the user says no, stop with answer.",
     "- If something fails twice, try another way (scroll, a different button, navigate). If you are stuck, say so with answer.",
@@ -87,6 +93,7 @@ const describeCall = (name, a) => {
     case "go_back": return "Go back";
     case "wait": return `Wait ${a.seconds || 1}s`;
     case "ask_user": return `Ask: ${a.question}`;
+    case "ask_choice": return `Ask: ${a.question}`;
     case "answer": return a.content;
     default: return name;
   }
@@ -96,9 +103,10 @@ const describeCall = (name, a) => {
  * Runs one task. Callbacks:
  *   onEvent({ kind: "step"|"think"|"wait"|"tab", ... })  progress for the side panel
  *   confirm(question) → Promise<boolean>                    ask the user (buttons or a gaze blink)
+ *   ask(question, options) → Promise<string|null>           clarifying question (option buttons, a gaze pick, or typed)
  * Resolves { ok, answer }. Abort with `signal`.
  */
-export async function runAgent({ tabId, action, settings, signal, onEvent = () => {}, confirm }) {
+export async function runAgent({ tabId, action, settings, signal, onEvent = () => {}, confirm, ask }) {
   let page = new Page(tabId);
   let stoppedByUser = false;
   page.onDetach = () => { stoppedByUser = true; };
@@ -109,7 +117,7 @@ export async function runAgent({ tabId, action, settings, signal, onEvent = () =
   const status = (text, state = "running") => toPage("agent:status", { text, state }, page.tabId);
   const messages = [
     { role: "system", content: systemPrompt(settings) },
-    { role: "user", content: `Task: ${action.task}${action.steps?.length ? `\nSuggested plan (adapt as needed):\n${action.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : ""}` },
+    { role: "user", content: `Task: ${action.task}${action.steps?.length ? `\nSuggested plan (adapt as needed):\n${action.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : ""}${action.questions?.length ? `\nBefore you act, ask the user these, one per turn with ask_choice and 2-4 sensible options each (skip any already answered):\n${action.questions.map((q) => `- ${q}`).join("\n")}` : ""}` },
   ];
 
   try {
@@ -157,7 +165,7 @@ export async function runAgent({ tabId, action, settings, signal, onEvent = () =
         }
         let result;
         try {
-          result = await execute(page, name, args, vp, { confirm, status });
+          result = await execute(page, name, args, vp, { confirm, ask, status });
         } catch (e) {
           if (e.name === "AbortError") throw e;
           result = `Error: ${e.message}`;
@@ -192,7 +200,7 @@ export async function runAgent({ tabId, action, settings, signal, onEvent = () =
   }
 }
 
-async function execute(page, name, a, vp, { confirm, status }) {
+async function execute(page, name, a, vp, { confirm, ask, status }) {
   const px = (x) => Math.round((Math.max(0, Math.min(1000, x)) / 1000) * vp.w);
   const py = (y) => Math.round((Math.max(0, Math.min(1000, y)) / 1000) * vp.h);
   const cursor = (x, y, kind, label) => toPage("agent:cursor", { x, y, kind, label }, page.tabId);
@@ -256,6 +264,13 @@ async function execute(page, name, a, vp, { confirm, status }) {
       const yes = await confirm(a.question);
       status("Working…");
       return yes ? "The user said YES. Go ahead." : "The user said NO. Do not do it; stop with answer.";
+    }
+    case "ask_choice": {
+      const options = (Array.isArray(a.options) ? a.options : []).map(String).filter(Boolean).slice(0, 4);
+      status(`Waiting for you: ${a.question}`);
+      const reply = await ask(String(a.question || ""), options);
+      status("Working…");
+      return reply ? `The user answered: ${reply}` : "The user did not answer. Stop with answer.";
     }
     default: return `Error: unknown tool ${name}.`;
   }

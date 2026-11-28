@@ -1,6 +1,7 @@
 // Mistral Voxtral: speak() narrates (TTS), record() is push-to-talk dictation (STT).
-// Without a Mistral key, narration falls back to the browser voice and dictation is unavailable.
+// Without a Mistral key only the two pre-rendered onboarding lines play; there is no browser-voice fallback.
 import { loadSettings } from "./storage.js";
+import { PRERENDERED } from "./lines.js";
 
 const API = "https://api.mistral.ai/v1";
 let audio = null;
@@ -10,7 +11,6 @@ const cache = new Map(); // text -> object URL, so repeated prompts play instant
 export function stopSpeaking() {
   token++;
   audio?.pause(); audio = null;
-  globalThis.speechSynthesis?.cancel();
 }
 
 /** Speak `text` unless muted. Resolves when playback ends (or right away if muted / interrupted). */
@@ -20,8 +20,10 @@ export async function speak(text) {
   if (s.muted || !text) return;
   const mine = ++token;
   try {
-    if (!s.mistralKey) throw new Error("no key");
-    let url = cache.get(text);
+    // Lines spoken before a key exists ship as pre-rendered Voxtral audio.
+    const pre = Object.entries(PRERENDERED).find(([, t]) => t === text)?.[0];
+    if (!s.mistralKey && !pre) return; // never fall back to a non-Voxtral voice
+    let url = s.mistralKey ? cache.get(text) : chrome.runtime.getURL(`voice/${pre}.mp3`);
     if (!url) {
       const r = await fetch(`${API}/audio/speech`, {
         method: "POST",
@@ -38,16 +40,8 @@ export async function speak(text) {
     audio = new Audio(url);
     await audio.play();
     await new Promise((res) => { audio.onended = res; audio.onerror = res; audio.onpause = res; });
-  } catch (e) {
-    if (mine !== token) return;
-    if (e.name === "NotAllowedError") return; // autoplay blocked; the text is on screen anyway
-    const synth = globalThis.speechSynthesis;
-    if (!synth) return;
-    await new Promise((res) => {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "en-GB"; u.onend = res; u.onerror = res;
-      synth.speak(u);
-    });
+  } catch {
+    // Autoplay blocked or Voxtral unreachable: stay silent (the text is on screen) rather than use another voice.
   }
 }
 

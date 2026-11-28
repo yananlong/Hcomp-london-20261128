@@ -17,7 +17,7 @@ The first time you open the panel, onboarding walks you through these steps, wit
 
 1. **Keys**: paste an H Company key (platform.hcompany.ai → API keys) and a Mistral key (console.mistral.ai). Both are optional at first and stored only in `chrome.storage.local`.
 2. **Camera**: Chrome can't show a camera prompt inside a side panel, so a one-off tab asks for camera and microphone access. A distance meter then helps you sit about an arm's length from the screen.
-3. **Calibrate**: a green dot rests in the corners and glides along the edges and diagonals of the web page (about 40 s), followed by four held-out checks. This is the same journey as the `drafts/gaze-demo` app on :5199.
+3. **Calibrate**: a dot rests in the corners and glides along the edges and diagonals of the web page (about 40 s), followed by four held-out checks. This is the same journey as the `drafts/gaze-demo` app on :5199.
 4. **Test**: the grid appears on the page. Look at a tile and it lights up. A ~0.4 s long blink selects it.
 5. **Use**: in the panel, set **Eyes** to **Use**. Long-blink a tile to arm it (it's read aloud), then long-blink again to start the agent.
 
@@ -29,6 +29,8 @@ The first time you open the panel, onboarding walks you through these steps, wit
 | Text box / 🎤 | Type a task, or dictate it (Voxtral transcription) and it runs. |
 | Run card | The plan, each agent step live, a **Stop** button, and the final answer. |
 | Settings ⚙ | Keys, agent and suggestion models (Holo3.1 free tier, Holo4 35B/27B), max steps, voice, and **About me**, the profile used to fill forms and write messages. |
+
+**Follow-up questions.** For open-ended tasks (a hotel, a purchase, a message) the agent first asks a few short clarifying questions with `ask_choice`, such as destination, dates, guests and budget. Each one shows 2–4 options as buttons and as tiles on the page, which you pick with a long blink, and you can also type your own answer. It then does the task in one go with your answers.
 
 **Safety.** Before the agent books, buys, sends a message or submits a form, it must call `ask_user`. That question appears in the panel, and on the page as Yes (left column) or No (right column), which you answer with a long blink. The agent never types passwords or payment details. A long blink at any time during a run stops it.
 
