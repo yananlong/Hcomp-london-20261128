@@ -12,13 +12,13 @@ Tools that let you use a computer with your eyes cost thousands of pounds and ne
 
 ## Our approach
 
-We designed Glance around what an ordinary webcam can actually see. It cannot follow your eyes to a precise point. It can tell which part of the screen you are looking at and when you blink. So every screen is a grid of nine large cells and there are only three gestures. Looking highlights. A long blink chooses. A double blink runs a command such as hide or switch.
+Glance tracks your eyes with WebEyeTrack. It is an eye-tracking model that runs inside the browser and works with any webcam. The video never leaves your computer. Webcam tracking is less precise than dedicated hardware, so we designed for that. Every screen is a grid of nine large cells and there are only three gestures. Looking highlights. A long blink chooses. A double blink runs a command such as hide or switch.
 
-We also kept the person in charge. An agent can do the clicking for you but it shows every step and stops when you tell it to. When Glance helps with a message it only uses facts from the page and words you picked yourself.
+The actions on the page are done by Holo, the web agent from H Company. You ask for something and Holo carries it out in the browser. It shows every step and stops when you tell it to. When Glance helps with a message it only uses facts from the page and words you picked yourself.
 
 ## The result
 
-Glance is a board of nine answers that sits over any website as a Chrome extension. All you need is a webcam. You can ask the agent to do something on the page and watch it happen. You can tell people what you mean in your own words. A double blink hides the board when you want to read.
+Glance is a Chrome extension. Anyone with a laptop and a webcam can install it and use it on the websites they already use. A board of nine answers sits over the page. You can ask Holo to do something and watch it happen. You can tell people what you mean in your own words. A double blink hides the board when you want to read.
 
 ![The home screen: Ask or Tell](docs/readme/home-screen.png)
 
