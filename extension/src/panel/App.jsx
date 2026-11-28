@@ -65,6 +65,7 @@ function Main({ s, update }) {
     if (calibratingRef.current) return;
     const g = sRef.current.grid;
     const c = confirmRef.current;
+    if (c?.options) { const o = c.options[q]; if (o) c.resolve(o); return; }
     if (c) {
       const col = q % g;
       if (col === 0) c.resolve(true); else if (col === g - 1) c.resolve(false);
@@ -137,7 +138,7 @@ function Main({ s, update }) {
   const gridVisible = gaze.calibrated && !calibrating && (confirmQ ? true : !running && mode !== "off");
   useEffect(() => {
     if (!pageOk) return;
-    toPage("grid", { visible: gridVisible, grid: s.grid, labels: actions, mode: confirmQ ? "confirm" : mode, confirmText: confirmQ?.question });
+    toPage("grid", { visible: gridVisible, grid: s.grid, labels: confirmQ?.options ? confirmQ.options.map((o, i) => ({ emoji: String(i + 1), title: o, detail: confirmQ.question })) : actions, mode: confirmQ ? (confirmQ.options ? "choose" : "confirm") : mode, confirmText: confirmQ?.question });
   }, [gridVisible, s.grid, actions, mode, confirmQ, tab?.id, pageOk, hello]);
   useEffect(() => {
     if (!pageOk || !gaze.calibrated || calibrating) return;
@@ -244,6 +245,17 @@ function Main({ s, update }) {
     speak(`${question} Long-blink on the left for yes, or on the right for no.`);
   }), []);
 
+  const ask = useCallback((question, options) => new Promise((resolve) => {
+    let settled = false;
+    const done = (v) => {
+      if (settled) return;
+      settled = true; confirmRef.current = null; setConfirmQ(null);
+      if (v) speak(`Okay, ${v}.`); resolve(v || null);
+    };
+    setConfirmQ({ question, options, resolve: done });
+    speak(`${question} ${options.join(", or ")}.`);
+  }), []);
+
   const runAction = useCallback(async (action, idx = -1) => {
     if (runningRef.current) return;
     const t = await activeTab();
@@ -263,7 +275,7 @@ function Main({ s, update }) {
       return { ...r, events, waiting: null };
     });
     try {
-      const res = await runAgent({ tabId: t.id, action, settings: sRef.current, signal: ctl.signal, onEvent, confirm });
+      const res = await runAgent({ tabId: t.id, action, settings: sRef.current, signal: ctl.signal, onEvent, confirm, ask });
       setRun((r) => ({ ...r, status: res.ok ? "done" : "stopped", answer: res.answer }));
       speak(res.answer);
     } catch (e) {
@@ -271,14 +283,14 @@ function Main({ s, update }) {
       speak("Sorry, the agent hit a problem.");
     } finally {
       runningRef.current = false; abortRef.current = null;
-      confirmRef.current?.resolve(false);
+      confirmRef.current?.resolve(confirmRef.current?.options ? null : false);
       cache.current.clear();
       refreshTab();
     }
-  }, [confirm, refreshTab]);
+  }, [confirm, ask, refreshTab]);
   const runActionRef = useRef(runAction); runActionRef.current = runAction;
 
-  const stop = () => { abortRef.current?.abort(); confirmRef.current?.resolve(false); };
+  const stop = () => { abortRef.current?.abort(); confirmRef.current?.resolve(confirmRef.current?.options ? null : false); };
 
   const runTyped = (text) => {
     const task = text.trim();
@@ -446,6 +458,23 @@ function Main({ s, update }) {
   );
 }
 
+function ChoiceBox({ q, gazeOn }) {
+  const [text, setText] = useState("");
+  return (
+    <div className="confirm">
+      <p>{q.question}</p>
+      <div className="row" style={{ flexWrap: "wrap" }}>
+        {q.options.map((o) => <button key={o} className="btn primary" onClick={() => q.resolve(o)}>{o}</button>)}
+      </div>
+      <form className="ask" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); if (text.trim()) q.resolve(text.trim()); }}>
+        <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Or type your own answer…" aria-label="Your answer" />
+        <button type="submit" className="icon-btn on" disabled={!text.trim()} aria-label="Send answer"><Icon name="send" /></button>
+      </form>
+      {gazeOn && <p className="muted" style={{ margin: "8px 0 0" }}>Or look at a tile on the page and long-blink to pick it.</p>}
+    </div>
+  );
+}
+
 function RunCard({ run, confirmQ, onStop, onClose, gazeOn }) {
   const running = run.status === "running";
   const list = useRef(null);
@@ -469,7 +498,8 @@ function RunCard({ run, confirmQ, onStop, onClose, gazeOn }) {
         ))}
         {running && !confirmQ && <li className="doing"><span className="ic">…</span><div>{run.waiting ? `Rate limited, retrying in ${run.waiting}s` : "Holo is looking at the page…"}</div></li>}
       </ul>
-      {confirmQ && (
+      {confirmQ?.options && <ChoiceBox q={confirmQ} gazeOn={gazeOn} />}
+      {confirmQ && !confirmQ.options && (
         <div className="confirm">
           <p>{confirmQ.question}</p>
           <div className="row">

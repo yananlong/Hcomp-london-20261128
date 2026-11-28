@@ -30,6 +30,8 @@ The first time you open the panel, onboarding walks you through these steps, wit
 | Run card | The plan, each agent step live, a **Stop** button, and the final answer. |
 | Settings ⚙ | Keys, agent and suggestion models (Holo3.1 free tier, Holo4 35B/27B), max steps, voice, and **About me**, the profile used to fill forms and write messages. |
 
+**Follow-up questions.** For open-ended tasks (a hotel, a purchase, a message) the agent first asks a few short clarifying questions with `ask_choice`, such as destination, dates, guests and budget. Each one shows 2–4 options as buttons and as tiles on the page, which you pick with a long blink, and you can also type your own answer. It then does the task in one go with your answers.
+
 **Safety.** Before the agent books, buys, sends a message or submits a form, it must call `ask_user`. That question appears in the panel, and on the page as Yes (left column) or No (right column), which you answer with a long blink. The agent never types passwords or payment details. A long blink at any time during a run stops it.
 
 ### Demo sites with curated actions
