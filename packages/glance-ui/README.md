@@ -75,6 +75,20 @@ A 3 × 3 grid has nine cells, numbered in reading order:
 
   The mark repeats the meaning, so colour is never the only signal. Ink text on every one of these shades is at least 4.5:1.
 - Don't add colours outside these tokens.
+- **The gaze glow** (`--gaze-a` pink, `--gaze-b` lilac) is the one colour with no meaning. It only shows where you
+  are looking on the page. It blends with `multiply`, so it never lowers text contrast, and it fades out while you're
+  on a target, because the target then shows it.
+
+### The look: a stationery notebook
+
+| Element | Style | Token or class |
+|---|---|---|
+| Full-screen pages | Dot-grid notebook paper | `--dots`, in shell.css |
+| Targets | Paper cards that lift off the page | `--lift` |
+| Looked-at target | Registration corner marks (`.target::before`) | |
+| Long-blink / dwell progress | A ruler filling along the bottom edge (`.fill`) | |
+| •• command tabs | A strip of washi tape: square ends, slightly turned, faintly striped | |
+| Overlay tiles | Coloured paper in their row colour | |
 
 ## 4. Components
 
