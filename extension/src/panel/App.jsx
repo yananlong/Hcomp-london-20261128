@@ -68,8 +68,7 @@ function Main({ s, update }) {
     const c = confirmRef.current;
     if (c?.options) { const o = c.options[q]; if (o) c.resolve(o); return; }
     if (c) {
-      const col = q % g;
-      if (col === 0) c.resolve(true); else if (col === g - 1) c.resolve(false);
+      c.resolve((q % g) * 2 < g); // left half = yes, right half = no, whatever the grid size
       return;
     }
     if (runningRef.current) { abortRef.current?.abort(); speak("Stopping."); return; }

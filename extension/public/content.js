@@ -158,20 +158,19 @@
   function renderGrid(s) {
     gridState = { ...gridState, ...s };
     const { grid: n, labels, visible, mode } = gridState;
-    grid.style.gridTemplateColumns = `repeat(${n},1fr)`;
-    grid.style.gridTemplateRows = `repeat(${n},1fr)`;
+    const yn = mode === "confirm"; // yes / no: just two big cells, left and right
+    grid.style.gridTemplateColumns = `repeat(${yn ? 2 : n},1fr)`;
+    grid.style.gridTemplateRows = yn ? "1fr" : `repeat(${n},1fr)`;
     grid.classList.toggle("show", !!visible); grid.classList.toggle("confirm", mode === "confirm");
     grid.innerHTML = "";
     cells = [];
-    for (let i = 0; i < n * n; i++) {
+    for (let i = 0; i < (yn ? 2 : n * n); i++) {
       const c = document.createElement("div");
       c.className = "cell glass";
       let l = labels[i] || {};
       if (mode === "confirm") {
-        const col = i % n;
-        c.classList.add(col === 0 ? "yes" : col === n - 1 ? "no" : "mid");
-        l = col === 0 ? { emoji: "✅", title: "Yes", detail: gridState.confirmText || "Go ahead" }
-          : col === n - 1 ? { emoji: "✋", title: "No", detail: "Stop here" } : { emoji: "", title: "", detail: "" };
+        c.classList.add(i === 0 ? "yes" : "no");
+        l = i === 0 ? { emoji: "✅👍🙂", title: "Yes", detail: gridState.confirmText || "Go ahead" } : { emoji: "✋🛑🙅", title: "No", detail: "Stop here" };
       }
       c.innerHTML = `<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i><div class="emo"></div><div class="t"></div><div class="d"></div>
         <svg class="ring" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" stroke="rgba(20,20,20,.15)"/><circle class="p" cx="17" cy="17" r="14" stroke="#141414" stroke-dasharray="88" stroke-dashoffset="88" transform="rotate(-90 17 17)"/></svg>`;
@@ -186,10 +185,11 @@
     if (x == null) { show(gazept, false); return; }
     show(gazept, gridState.visible);
     gazept.style.left = pct(Math.min(1, Math.max(0, x))); gazept.style.top = pct(Math.min(1, Math.max(0, y)));
+    const hot = gridState.mode === "confirm" && cell != null && cell >= 0 ? ((cell % gridState.grid) * 2 < gridState.grid ? 0 : 1) : cell;
     cells.forEach((c, i) => {
-      c.classList.toggle("on", i === cell);
+      c.classList.toggle("on", i === hot);
       const p = c.querySelector(".p");
-      if (p) p.setAttribute("stroke-dashoffset", String(88 * (1 - (i === cell ? blink || 0 : 0))));
+      if (p) p.setAttribute("stroke-dashoffset", String(88 * (1 - (i === hot ? blink || 0 : 0))));
     });
   }
   function select({ cell, armed }) {
