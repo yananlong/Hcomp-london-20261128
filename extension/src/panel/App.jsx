@@ -1,0 +1,430 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useGaze } from "react-gaze-tracker";
+import { useSettings } from "../lib/storage.js";
+import { activeTab, ensureOverlay, isScriptable, toPage } from "../lib/page.js";
+import { suggestActions, presetsFor } from "../lib/suggest.js";
+import { runAgent } from "../lib/agent.js";
+import { speak, stopSpeaking, record } from "../lib/voice.js";
+import { Field, Icon, Segmented, GridGlyph, DistanceMeter } from "./ui.jsx";
+import { Onboarding, DEMO_SITES } from "./Onboarding.jsx";
+import { Settings } from "./Settings.jsx";
+
+export default function App() {
+  const [s, update] = useSettings();
+  if (!s) return <Field />;
+  return <Main s={s} update={update} />;
+}
+
+const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+function Main({ s, update }) {
+  const sRef = useRef(s); sRef.current = s;
+  const n = s.grid * s.grid;
+
+  // ---- page / tab ------------------------------------------------------------------------------
+  const [tab, setTab] = useState(null);
+  const [pageW, setPageW] = useState(1280);
+  const [hello, setHello] = useState(0);
+  const pageOk = !!tab && isScriptable(tab.url);
+
+  // ---- gaze ------------------------------------------------------------------------------------
+  const [mode, setModeState] = useState("off"); // off | test | control
+  const modeRef = useRef(mode);
+  const setMode = (m) => { modeRef.current = m; setModeState(m); };
+  const [calibrating, setCalibrating] = useState(false);
+  const calibratingRef = useRef(false);
+  const [calResult, setCalResult] = useState(null);
+  const [calError, setCalError] = useState(null);
+  const [camError, setCamError] = useState(null);
+  const [testHits, setTestHits] = useState(0);
+  const [armed, setArmedState] = useState(null);
+  const armedRef = useRef(null);
+  const armTimer = useRef(0);
+  const setArmed = (q) => {
+    armedRef.current = q; setArmedState(q); clearTimeout(armTimer.current);
+    if (q != null) armTimer.current = setTimeout(() => setArmed(null), 8000);
+  };
+
+  // ---- actions + agent -------------------------------------------------------------------------
+  const [actions, setActions] = useState(() => presetsFor("", n));
+  const actionsRef = useRef(actions); actionsRef.current = actions;
+  const [suggest, setSuggest] = useState({ loading: false, source: "presets", error: null });
+  const cache = useRef(new Map());
+  const [run, setRun] = useState(null); // { action, idx, events, status, answer }
+  const runningRef = useRef(false);
+  const abortRef = useRef(null);
+  const [confirmQ, setConfirmQ] = useState(null);
+  const confirmRef = useRef(null); confirmRef.current = confirmQ;
+  const [showSettings, setShowSettings] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [rec, setRec] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const onSelect = useCallback((q) => {
+    if (calibratingRef.current) return;
+    const g = sRef.current.grid;
+    const c = confirmRef.current;
+    if (c) {
+      const col = q % g;
+      if (col === 0) c.resolve(true); else if (col === g - 1) c.resolve(false);
+      return;
+    }
+    if (runningRef.current) { abortRef.current?.abort(); speak("Stopping."); return; }
+    const a = actionsRef.current[q];
+    if (modeRef.current === "test") {
+      toPage("select", { cell: q }); setTestHits((h) => h + 1);
+      speak(a?.title || `Cell ${q + 1}`);
+      return;
+    }
+    if (modeRef.current !== "control" || !a) return;
+    if (armedRef.current === q) {
+      setArmed(null); toPage("select", { cell: q });
+      runActionRef.current(a, q);
+    } else {
+      setArmed(q); toPage("select", { cell: q, armed: true });
+      speak(`${a.title}. Blink again to start.`);
+    }
+  }, []);
+
+  const gaze = useGaze({
+    grid: s.grid, onSelect, sound: true,
+    modelBaseUrl: chrome.runtime.getURL(""),
+    // The fixation dead-zone is in this panel's pixels; scale it to the page the user looks at.
+    smoothing: { deadzonePx: (22 * innerWidth) / Math.max(320, pageW) },
+  });
+  const gazeRef = useRef(gaze); gazeRef.current = gaze;
+  useEffect(() => { if (gaze.grid !== s.grid) gaze.setGrid(s.grid); }, [s.grid]); // eslint-disable-line
+
+  // ---- tab tracking ----------------------------------------------------------------------------
+  const tabRef = useRef(null);
+  const refreshTab = useCallback(async () => {
+    const t = await activeTab();
+    if (tabRef.current && t && tabRef.current.id !== t.id) toPage("grid", { visible: false }, tabRef.current.id);
+    tabRef.current = t; setTab(t ? { id: t.id, url: t.url, title: t.title, windowId: t.windowId } : null);
+    if (t && isScriptable(t.url)) {
+      const p = await ensureOverlay(t.id).catch(() => null);
+      if (p?.w) setPageW(p.w);
+    }
+  }, []);
+  useEffect(() => {
+    refreshTab();
+    const onAct = () => refreshTab();
+    const onUpd = (id, info) => { if (id === tabRef.current?.id && (info.status === "complete" || info.url)) refreshTab(); };
+    const onMsg = (m, sender) => {
+      if (!m?.glance) return;
+      if (m.type === "hello" && sender.tab?.id === tabRef.current?.id) setHello((h) => h + 1);
+    };
+    chrome.tabs.onActivated.addListener(onAct);
+    chrome.tabs.onUpdated.addListener(onUpd);
+    chrome.runtime.onMessage.addListener(onMsg);
+    return () => { chrome.tabs.onActivated.removeListener(onAct); chrome.tabs.onUpdated.removeListener(onUpd); chrome.runtime.onMessage.removeListener(onMsg); };
+  }, [refreshTab]);
+
+  // Keep a port open to the page: when the panel closes, the overlay clears itself.
+  useEffect(() => {
+    if (!pageOk) return;
+    let port;
+    try { port = chrome.tabs.connect(tab.id, { name: "glance-panel" }); } catch { return; }
+    return () => { try { port.disconnect(); } catch { /* gone */ } };
+  }, [tab?.id, pageOk, hello]);
+
+  // ---- overlay sync ----------------------------------------------------------------------------
+  const running = run?.status === "running";
+  runningRef.current = running;
+  const gridVisible = gaze.calibrated && !calibrating && (confirmQ ? true : !running && mode !== "off");
+  useEffect(() => {
+    if (!pageOk) return;
+    toPage("grid", { visible: gridVisible, grid: s.grid, labels: actions, mode: confirmQ ? "confirm" : mode, confirmText: confirmQ?.question });
+  }, [gridVisible, s.grid, actions, mode, confirmQ, tab?.id, pageOk, hello]);
+  useEffect(() => {
+    if (!pageOk || !gaze.calibrated || calibrating) return;
+    toPage("gaze", gaze.gaze ? { x: gaze.gaze.x, y: gaze.gaze.y, cell: gaze.quadrant, blink: gaze.blinkProgress } : { x: null });
+  }, [gaze.gaze, gaze.quadrant, gaze.blinkProgress, gaze.calibrated, calibrating, pageOk]);
+
+  // ---- camera ----------------------------------------------------------------------------------
+  const startCamera = useCallback(async () => {
+    setCamError(null);
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ video: true });
+      st.getTracks().forEach((t) => t.stop());
+    } catch {
+      // Side panels cannot show the permission prompt: ask once in a normal tab.
+      speak("Please allow the camera in the new tab.");
+      const granted = new Promise((res) => {
+        const on = (m) => { if (m?.glance && m.type === "perm-granted") { chrome.runtime.onMessage.removeListener(on); res(true); } };
+        chrome.runtime.onMessage.addListener(on);
+        setTimeout(() => { chrome.runtime.onMessage.removeListener(on); res(false); }, 120_000);
+      });
+      await chrome.tabs.create({ url: chrome.runtime.getURL("permission.html") });
+      if (!(await granted)) { setCamError("Camera access was not granted."); return false; }
+    }
+    await gazeRef.current.start();
+    return true;
+  }, []);
+
+  // ---- calibration (narrated) ------------------------------------------------------------------
+  const calibrate = useCallback(async () => {
+    setCalError(null);
+    const t = await activeTab();
+    if (!t || !isScriptable(t.url)) { setCalError("Open a website first: calibration runs on the page."); return; }
+    const p = await ensureOverlay(t.id).catch(() => null);
+    if (!p) { setCalError("Can't draw on this page. Try another site."); return; }
+    setPageW(p.w);
+    const g = gazeRef.current;
+    if (g.status === "idle" || g.status === "error") { if (!(await startCamera())) return; }
+    calibratingRef.current = true; setCalibrating(true);
+    const caption = (text) => toPage("cal:caption", { text }, t.id);
+    try {
+      toPage("grid", { visible: false }, t.id);
+      toPage("cal:begin", {}, t.id);
+      caption("Look at the green dot");
+      await speak("Look at the green dot and follow it with your eyes. Keep your head still.");
+      if (!(await gazeRef.current.waitForFace(800, 20_000))) throw new Error("I can't see your face. Check the light and the camera, then try again.");
+      caption("");
+      const said = { trace: false, validate: false };
+      const r = await gazeRef.current.calibrate((target, phase, info) => {
+        toPage("cal:show", { target, phase, info }, t.id);
+        if (phase === "trace" && !said.trace) { said.trace = true; caption("Follow the dot as it glides"); speak("Now follow it as it glides."); setTimeout(() => caption(""), 2500); }
+        if (phase.startsWith("validate") && !said.validate) { said.validate = true; caption("Quick check: look at each blue dot"); speak("Nearly done. Look at each blue dot."); }
+      });
+      setCalResult(r);
+      speak(r.quality === "poor" ? `Calibration was shaky: ${r.hits} of ${r.total} checks. You may want to recalibrate.` : `Calibration ${r.quality}. ${r.hits} of ${r.total} checks landed.`);
+    } catch (e) {
+      setCalError(e.message || String(e));
+      speak("Calibration didn't finish. Let's try again.");
+    } finally {
+      toPage("cal:end", {}, t.id);
+      calibratingRef.current = false; setCalibrating(false);
+    }
+  }, [startCamera]);
+
+  // ---- suggestions -----------------------------------------------------------------------------
+  const refreshActions = useCallback(async (force = false) => {
+    const t = tabRef.current;
+    if (!t || !isScriptable(t.url)) { setActions(presetsFor("", n)); setSuggest({ loading: false, source: "presets", error: null }); return; }
+    const key = `${n}|${t.url}`;
+    if (!force && cache.current.has(key)) { const c = cache.current.get(key); setActions(c.actions); setSuggest({ loading: false, source: c.source, error: null }); return; }
+    setActions(presetsFor(t.url, n));
+    setSuggest({ loading: !!sRef.current.hKey, source: "presets", error: null });
+    try {
+      const r = await suggestActions({ tab: t, n, settings: sRef.current });
+      if (tabRef.current?.url !== t.url) return; // navigated meanwhile
+      setActions(r.actions);
+      setSuggest({ loading: false, source: r.source, error: r.error || null });
+      if (r.source === "holo") cache.current.set(key, r);
+    } catch (e) {
+      setSuggest({ loading: false, source: "presets", error: e.message });
+    }
+  }, [n]);
+  useEffect(() => {
+    if (running || !s.onboarded) { if (!s.onboarded) setActions(presetsFor(tab?.url || "", n)); return; }
+    const id = setTimeout(() => refreshActions(false), 600);
+    return () => clearTimeout(id);
+  }, [tab?.url, n, s.onboarded, running, refreshActions]); // eslint-disable-line
+
+  // ---- run an action ---------------------------------------------------------------------------
+  const confirm = useCallback((question) => new Promise((resolve) => {
+    let settled = false;
+    const done = (v) => {
+      if (settled) return;
+      settled = true; confirmRef.current = null; setConfirmQ(null);
+      speak(v ? "Okay." : "Okay, I won't."); resolve(v);
+    };
+    setConfirmQ({ question, resolve: done });
+    speak(`${question} Long-blink on the left for yes, or on the right for no.`);
+  }), []);
+
+  const runAction = useCallback(async (action, idx = -1) => {
+    if (runningRef.current) return;
+    const t = await activeTab();
+    if (!t || !isScriptable(t.url)) { setToast("Open a website first."); return; }
+    if (!sRef.current.hKey) { setToast("Add your H Company key in Settings to run agents."); setShowSettings(true); return; }
+    const ctl = new AbortController(); abortRef.current = ctl;
+    runningRef.current = true;
+    setRun({ action, idx, events: [], status: "running", answer: null, waiting: null });
+    speak(`Starting: ${action.title}.`);
+    const onEvent = (ev) => setRun((r) => {
+      if (!r) return r;
+      if (ev.kind === "wait") return { ...r, waiting: ev.seconds };
+      if (ev.kind !== "step") return { ...r, waiting: null };
+      const events = [...r.events];
+      const k = events.findIndex((e) => e.step === ev.step && e.name === ev.name);
+      if (k >= 0) events[k] = ev; else events.push(ev);
+      return { ...r, events, waiting: null };
+    });
+    try {
+      const res = await runAgent({ tabId: t.id, action, settings: sRef.current, signal: ctl.signal, onEvent, confirm });
+      setRun((r) => ({ ...r, status: res.ok ? "done" : "stopped", answer: res.answer }));
+      speak(res.answer);
+    } catch (e) {
+      setRun((r) => ({ ...r, status: "error", answer: e.message }));
+      speak("Sorry, the agent hit a problem.");
+    } finally {
+      runningRef.current = false; abortRef.current = null;
+      confirmRef.current?.resolve(false);
+      cache.current.clear();
+      refreshTab();
+    }
+  }, [confirm, refreshTab]);
+  const runActionRef = useRef(runAction); runActionRef.current = runAction;
+
+  const stop = () => { abortRef.current?.abort(); confirmRef.current?.resolve(false); };
+
+  const runTyped = (text) => {
+    const task = text.trim();
+    if (!task) return;
+    setTyped("");
+    runAction({ emoji: "💬", title: task.length > 34 ? `${task.slice(0, 32)}…` : task, detail: "Your request", task, steps: [] });
+  };
+
+  const dictate = async () => {
+    if (rec) {
+      const r = rec; setRec(null);
+      try {
+        const text = await r.stop();
+        if (!text) { setToast("I didn't catch that."); return; }
+        setTyped(text);
+        speak(`You said: ${text}`);
+        runTyped(text);
+      } catch (e) { setToast(e.message); }
+      return;
+    }
+    try { stopSpeaking(); setRec(await record()); }
+    catch (e) { setToast(e.name === "NotAllowedError" ? "Microphone blocked. Allow it from the camera page in Settings." : e.message); }
+  };
+
+  useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 5000); return () => clearTimeout(id); }, [toast]);
+
+  const openSite = (url) => chrome.tabs.update(tabRef.current?.id, { url });
+  const ctl = { pageOk, calibrate, calibrating, calResult, calError, camError, startCamera, setMode, testHits, actions, openSite };
+
+  // ---- render ----------------------------------------------------------------------------------
+  const gazeChip = gaze.status === "loading" ? ["live", `Loading ${gaze.progress}`]
+    : gaze.status === "error" ? ["bad", "Camera error"]
+    : gaze.status === "idle" ? ["", "Camera off"]
+    : calibrating ? ["live", "Calibrating"]
+    : gaze.calibrated ? [calResult?.quality === "poor" ? "warn" : "ok", `Calibrated${calResult ? ` · ${calResult.quality}` : ""}`]
+    : ["warn", "Not calibrated"];
+
+  return (
+    <>
+      <Field />
+      <div className="app">
+        <header className="bar glass">
+          <span className="brand"><img src="icons/icon48.png" alt="" />Glance</span>
+          <span className={`chip ${gazeChip[0]}`}><span className="led" />{gazeChip[1]}</span>
+          <span className="sp" />
+          <button className={`icon-btn ${s.muted ? "" : "on"}`} onClick={() => { if (!s.muted) stopSpeaking(); update({ muted: !s.muted }); }} aria-pressed={!s.muted} aria-label={s.muted ? "Unmute voice" : "Mute voice"} title={s.muted ? "Voice off" : "Voice on (Voxtral)"}>
+            <Icon name={s.muted ? "muted" : "speaker"} />
+          </button>
+          <button className="icon-btn" onClick={() => setShowSettings(true)} aria-label="Settings"><Icon name="gear" /></button>
+        </header>
+
+        {!s.onboarded ? (
+          <Onboarding s={s} update={update} gaze={gaze} ctl={ctl} />
+        ) : (
+          <>
+            <section className="glass card" aria-label="Eye tracking">
+              <div className="actions-head">
+                <h3>Eyes</h3>
+                <Segmented label="Gaze mode" value={mode} onChange={(m) => { setArmed(null); setMode(m); }} options={[
+                  { value: "off", label: "Off" }, { value: "test", label: "Test" }, { value: "control", label: <><Icon name="eye" /> Use</> },
+                ]} />
+              </div>
+              <div className="row">
+                {(gaze.status === "idle" || gaze.status === "error") && <button className="btn small primary" onClick={startCamera}>Turn on camera</button>}
+                <button className="btn small" onClick={calibrate} disabled={calibrating || !pageOk}>{gaze.calibrated ? "Recalibrate" : "Calibrate"}</button>
+                {calResult && <span className="muted">{calResult.hits}/{calResult.total} checks</span>}
+              </div>
+              {(gaze.status === "ready" || gaze.status === "tracking") && !gaze.calibrated && <div style={{ marginTop: 8 }}><DistanceMeter distance={gaze.distance} /></div>}
+              {mode !== "off" && !gaze.calibrated && <p className="muted" style={{ marginTop: 8 }}>Calibrate first to see the grid on the page.</p>}
+              {mode === "control" && gaze.calibrated && <p className="muted" style={{ marginTop: 8 }}>Look at a tile on the page, <b>long-blink</b> to pick it, <b>long-blink again</b> to start.</p>}
+              {calError && <p className="err">{calError}</p>}
+              {gaze.error && <p className="err">{String(gaze.error.message || gaze.error)}</p>}
+              {camError && <p className="err">{camError}</p>}
+            </section>
+
+            <section className="glass card" aria-label="Actions">
+              <div className="actions-head">
+                <div>
+                  <h3>Actions</h3>
+                  <div className="muted">
+                    {suggest.loading ? "Holo is reading the page…" : suggest.source === "holo" ? `Suggested by Holo for ${host(tab?.url)}` : pageOk ? `Presets for ${host(tab?.url)}` : "Open a website"}
+                  </div>
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  <Segmented label="Number of actions" value={s.grid} onChange={(g) => update({ grid: g })} options={[
+                    { value: 2, label: <><GridGlyph n={2} />4</>, title: "4 actions (2 × 2)" },
+                    { value: 3, label: <><GridGlyph n={3} />9</>, title: "9 actions (3 × 3)" },
+                  ]} />
+                  <button className="icon-btn" onClick={() => refreshActions(true)} disabled={suggest.loading || running} aria-label="Suggest again" title="Ask Holo again"><Icon name="refresh" /></button>
+                </div>
+              </div>
+              <div className={`tiles g${s.grid}`}>
+                {actions.slice(0, n).map((a, i) => (
+                  <button key={`${i}-${a.title}`} className={`tile ${suggest.loading ? "skeleton" : ""} ${gaze.calibrated && mode !== "off" && gaze.quadrant === i ? "looking" : ""} ${armed === i ? "armed" : ""} ${running && run?.idx === i ? "running" : ""}`}
+                    onClick={() => runAction(a, i)} disabled={running} title={a.task}>
+                    <span className="num">{i + 1}</span>
+                    <span className="emo">{a.emoji}</span>
+                    <span className="t">{a.title}</span>
+                    <span className="d">{a.detail}</span>
+                  </button>
+                ))}
+              </div>
+              {suggest.error && <p className="muted" style={{ marginTop: 6 }}>Using presets: {suggest.error.slice(0, 120)}</p>}
+              <form className="ask" onSubmit={(e) => { e.preventDefault(); runTyped(typed); }}>
+                <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Or say / type a task…" disabled={running} aria-label="Custom task" />
+                <button type="button" className={`icon-btn mic ${rec ? "rec" : ""}`} onClick={dictate} disabled={running} aria-label={rec ? "Stop and send" : "Dictate with Voxtral"} title="Dictate (Voxtral)"><Icon name="mic" /></button>
+                <button type="submit" className="icon-btn on" disabled={running || !typed.trim()} aria-label="Run task"><Icon name="send" /></button>
+              </form>
+              {!pageOk && <div className="quickgo">{DEMO_SITES.map((d) => <button key={d.url} className="btn small" onClick={() => openSite(d.url)}>{d.label}</button>)}</div>}
+            </section>
+
+            {run && <RunCard run={run} confirmQ={confirmQ} onStop={stop} onClose={() => setRun(null)} gazeOn={gaze.calibrated} />}
+          </>
+        )}
+        {toast && <div className="glass card" role="status" style={{ padding: "10px 14px" }}>{toast}</div>}
+      </div>
+      {showSettings && <Settings s={s} update={update} onClose={() => setShowSettings(false)} onReplay={() => { setShowSettings(false); update({ onboarded: false }); }} />}
+    </>
+  );
+}
+
+function RunCard({ run, confirmQ, onStop, onClose, gazeOn }) {
+  const running = run.status === "running";
+  const list = useRef(null);
+  useEffect(() => { list.current?.scrollTo({ top: 1e6, behavior: "smooth" }); }, [run.events.length]);
+  return (
+    <section className="glass card" aria-label="Agent run" aria-live="polite">
+      <div className="actions-head">
+        <div>
+          <h3>{running ? "Agent working" : run.status === "done" ? "Done" : run.status === "error" ? "Problem" : "Stopped"}</h3>
+          <h2>{run.action.emoji} {run.action.title}</h2>
+        </div>
+        {running ? <button className="btn small danger" onClick={onStop}><Icon name="stop" /> Stop</button> : <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>}
+      </div>
+      {run.action.steps?.length > 0 && <ol className="plan">{run.action.steps.map((p, i) => <li key={i}>{p}</li>)}</ol>}
+      <ul className="timeline" ref={list}>
+        {run.events.map((e) => (
+          <li key={`${e.step}-${e.name}`} className={e.state}>
+            <span className="ic">{e.state === "done" ? "✓" : e.state === "error" ? "!" : e.step}</span>
+            <div><div>{e.label}</div>{e.state === "error" && e.result && <div className="why">{e.result}</div>}</div>
+          </li>
+        ))}
+        {running && !confirmQ && <li className="doing"><span className="ic">…</span><div>{run.waiting ? `Rate limited, retrying in ${run.waiting}s` : "Holo is looking at the page…"}</div></li>}
+      </ul>
+      {confirmQ && (
+        <div className="confirm">
+          <p>{confirmQ.question}</p>
+          <div className="row">
+            <button className="btn primary" onClick={() => confirmQ.resolve(true)}>Yes</button>
+            <button className="btn" onClick={() => confirmQ.resolve(false)}>No</button>
+          </div>
+          {gazeOn && <p className="muted" style={{ margin: "8px 0 0" }}>Or long-blink on the left of the page for Yes, right for No.</p>}
+        </div>
+      )}
+      {run.answer && <div className={`answer ${run.status === "done" ? "" : "bad"}`}>{run.answer}</div>}
+      {running && gazeOn && <p className="muted" style={{ marginTop: 8 }}>Long-blink to stop.</p>}
+    </section>
+  );
+}

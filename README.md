@@ -3,6 +3,9 @@ Our grand idea
 Copy `.env.example` to `.env` and set `HCOMPANY_API_KEY` (create one at https://platform.hcompany.ai/settings/api-keys). `.env` is gitignored.
 
 
+## Glance extension (eyes-only browsing with H Company agents)
+[`extension/`](extension/) is a Chromium side-panel extension: gaze calibration, 4 or 9 Holo-suggested actions picked with a long blink, Holo agents that act on the page, and Voxtral narration. To install, unzip [`extension/release/glance.zip`](extension/release/glance.zip) and use **Load unpacked**. See [extension/README.md](extension/README.md).
+
 ## Run it
 Everything lives in `chrome-extension/` (secrets stay in the repo-root `.env`).
 ```
