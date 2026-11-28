@@ -9,6 +9,8 @@ export const DEFAULTS = {
   ttsModel: "voxtral-mini-tts-3-0",
   sttModel: "voxtral-mini-transcribe-3",
   voice: "gb_jane_neutral",
+  sttLang: "en",
+  confirmVoice: true,
   muted: false,
   grid: 2,
   profile: "",

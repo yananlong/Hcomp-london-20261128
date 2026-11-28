@@ -64,6 +64,32 @@
 #edge{position:fixed;inset:0;border-radius:0;box-shadow:inset 0 0 0 3px rgba(124,92,255,.75),inset 0 0 60px rgba(124,92,255,.35);animation:breathe 2.4s ease-in-out infinite}
 @keyframes breathe{50%{box-shadow:inset 0 0 0 3px rgba(20,184,196,.75),inset 0 0 80px rgba(20,184,196,.3)}}
 @keyframes spin{to{transform:rotate(360deg)}}
+#tuner{position:fixed;left:16px;bottom:16px;width:236px;padding:10px 14px 12px;border-radius:20px;color:#fff;transition:opacity .3s,transform .3s;
+  background:linear-gradient(135deg,rgba(20,16,50,.62),rgba(20,16,50,.38));border-color:rgba(255,255,255,.28)}
+#tuner .top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#tuner .lbl{font-size:15px;font-weight:700;letter-spacing:.01em;transition:color .2s}
+#tuner .hint{font-size:11px;font-weight:600;opacity:.75;white-space:nowrap}
+#tuner .bar{position:relative;height:12px;margin:9px 0 5px;border-radius:999px;
+  background:linear-gradient(90deg,#ef4444 0%,#f97316 16%,#facc15 30%,#34d399 40%,#22c55e 50%,#34d399 60%,#facc15 70%,#f97316 84%,#ef4444 100%);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.25)}
+#tuner .tick{position:absolute;top:-3px;bottom:-3px;width:1px;background:rgba(255,255,255,.55)}
+#tuner .tick.mid{top:-6px;bottom:-6px;width:2px;margin-left:-1px;background:#fff}
+#tuner .needle{position:absolute;top:-6px;bottom:-6px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;
+  border:2px solid var(--nc,#fff);box-shadow:0 0 10px var(--nc,#fff),0 1px 4px rgba(0,0,0,.5);transition:left .18s ease-out,border-color .2s,box-shadow .2s}
+#tuner .ends{display:flex;justify-content:space-between;font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.7}
+#tuner.nofac .needle{opacity:.25}
+#tuner.ok{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 2px rgba(34,197,94,.55),0 10px 40px rgba(20,16,60,.25)}
+#voice{position:fixed;left:50%;bottom:calc(7vh + 70px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:12px 22px 12px 16px;border-radius:999px;
+  font-size:17px;font-weight:600;max-width:78vw;color:#fff;background:linear-gradient(135deg,rgba(124,92,255,.78),rgba(20,184,196,.62));border-color:rgba(255,255,255,.4)}
+#voice .bars{display:flex;align-items:center;gap:3px;height:22px}
+#voice .bars i{width:4px;border-radius:2px;background:#fff;height:4px;transition:height .08s linear}
+#voice span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#voice.think .bars i{animation:blinkled 1s infinite}
+#voice.think .bars i:nth-child(2){animation-delay:.15s}#voice.think .bars i:nth-child(3){animation-delay:.3s}#voice.think .bars i:nth-child(4){animation-delay:.45s}#voice.think .bars i:nth-child(5){animation-delay:.6s}
+@keyframes blinkled{50%{opacity:.3}}
+#tb{position:fixed;left:50%;bottom:calc(7vh + 20px);transform:translateX(-50%);display:flex;gap:10px;padding:8px 14px;border-radius:999px}
+#tb i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.7);transition:background .1s,transform .1s}
+#tb i.on{background:#19c46a;border-color:#fff;transform:scale(1.2)}
 @media (prefers-reduced-motion: reduce){*{animation-duration:1ms !important;transition-duration:1ms !important}}
 </style>
 <div id="dim" class="layer hidden"></div>
@@ -76,6 +102,13 @@
 <div id="ripple"></div>
 <svg id="cursor" class="hidden" viewBox="0 0 28 28"><path d="M4 2 L4 22 L9.5 17 L13 25 L16.5 23.5 L13 15.5 L21 15.5 Z" fill="#fff" stroke="#4b2fd6" stroke-width="2" stroke-linejoin="round"/></svg>
 <div id="cursorlabel" class="glass hidden"></div>
+<div id="tuner" class="glass hidden" role="meter" aria-label="Distance from the screen">
+  <div class="top"><span class="lbl">Just right</span><span class="hint"></span></div>
+  <div class="bar"><i class="tick" style="left:0"></i><i class="tick" style="left:25%"></i><i class="tick mid" style="left:50%"></i><i class="tick" style="left:75%"></i><i class="tick" style="left:100%"></i><i class="needle"></i></div>
+  <div class="ends"><span>Too close</span><span>Too far</span></div>
+</div>
+<div id="tb" class="glass hidden"><i></i><i></i><i></i></div>
+<div id="voice" class="glass hidden"><div class="bars"><i></i><i></i><i></i><i></i><i></i></div><span></span></div>
 <div id="status" class="glass hidden"><div class="spin"></div><span></span></div>`;
   (document.documentElement || document.body).appendChild(host);
 
@@ -196,6 +229,52 @@
     };
   }
 
+
+  // ---- distance tuner (guitar-tuner style: too close / just right / too far) -----------------------
+  const tuner = $("tuner"), tneedle = tuner.querySelector(".needle"), tlbl = tuner.querySelector(".lbl"), thint = tuner.querySelector(".hint");
+  const TUNE_SPAN = 0.45, TUNE_TOL = 0.15; // gauge covers ratio 1 ± 0.45; the green band is 1 ± 0.15
+  const STOPS = [[0, [239, 68, 68]], [0.16, [249, 115, 22]], [0.30, [250, 204, 21]], [0.40, [52, 211, 153]], [0.5, [34, 197, 94]]];
+  function tunerColor(pos) { // same gradient as the bar, mirrored around the middle
+    const u = pos <= 0.5 ? pos : 1 - pos;
+    for (let i = 1; i < STOPS.length; i++) if (u <= STOPS[i][0]) {
+      const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], k = (u - a) / (b - a);
+      return `rgb(${ca.map((v, j) => Math.round(v + (cb[j] - v) * k)).join(",")})`;
+    }
+    return "rgb(34,197,94)";
+  }
+  function tune({ visible, status, ratio }) {
+    show(tuner, !!visible);
+    if (!visible) return;
+    const none = status === "no-face" || !(ratio > 0);
+    const pos = none ? 0.5 : Math.min(1, Math.max(0, 0.5 + (ratio - 1) / (2 * TUNE_SPAN)));
+    const col = none ? "rgb(148,163,184)" : tunerColor(pos);
+    const inRange = !none && Math.abs(ratio - 1) <= TUNE_TOL;
+    tneedle.style.left = pct(pos); tneedle.style.setProperty("--nc", col);
+    tlbl.style.color = col;
+    tlbl.textContent = none ? "Looking for you…" : inRange ? "Just right" : ratio < 1 ? "Too close" : "Too far";
+    thint.textContent = none ? "" : inRange ? "Hold still" : ratio < 1 ? "Lean back" : "Lean in";
+    tuner.classList.toggle("ok", inRange); tuner.classList.toggle("nofac", none);
+    tuner.setAttribute("aria-valuetext", tlbl.textContent);
+  }
+
+  // ---- triple-blink progress + voice prompt -----------------------------------------------------
+  const tb = $("tb"), tbDots = [...tb.querySelectorAll("i")], voice = $("voice"), vbars = [...voice.querySelectorAll(".bars i")], vtext = voice.querySelector("span");
+  let tbTimer = 0;
+  function blinks({ n }) {
+    clearTimeout(tbTimer);
+    show(tb, n > 0 && voice.classList.contains("hidden"));
+    tbDots.forEach((d, i) => d.classList.toggle("on", i < n));
+    if (n > 0) tbTimer = setTimeout(() => show(tb, false), 1200);
+  }
+  function voiceShow({ state, text, level }) {
+    if (!state) { show(voice, false); return; }
+    show(tb, false); show(voice, true);
+    voice.classList.toggle("think", state === "think");
+    vtext.textContent = text || (state === "listen" ? "Listening… say your task" : state === "think" ? "Transcribing…" : "");
+    const l = Math.min(1, (level || 0) * 9);
+    vbars.forEach((b, i) => { b.style.height = state === "listen" ? `${4 + Math.round(l * 18 * (0.45 + 0.55 * Math.sin((i + 1) * 1.7 + Date.now() / 90) ** 2))}px` : "8px"; });
+  }
+
   // ---- messages from the side panel -------------------------------------------------------------
   chrome.runtime.onMessage.addListener((m, _s, reply) => {
     if (!m || !m.glance) return;
@@ -208,6 +287,9 @@
       case "grid": renderGrid(m); break;
       case "gaze": gaze(m); break;
       case "select": select(m); break;
+      case "tuner": tune(m); break;
+      case "blinks": blinks(m); break;
+      case "voice": voiceShow(m); break;
       case "agent:cursor": agentCursor(m); break;
       case "agent:status": agentStatus(m); break;
       case "hide":
@@ -221,7 +303,7 @@
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== "glance-panel") return;
     port.onDisconnect.addListener(() => {
-      calEnd(); renderGrid({ visible: false }); gaze({ x: null }); agentStatus({ state: null });
+      calEnd(); renderGrid({ visible: false }); gaze({ x: null }); agentStatus({ state: null }); tune({ visible: false }); voiceShow({ state: null }); blinks({ n: 0 });
     });
   });
   chrome.runtime.sendMessage({ glance: true, type: "hello" }).catch(() => {});

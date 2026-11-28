@@ -4,7 +4,7 @@ import { useSettings } from "../lib/storage.js";
 import { activeTab, ensureOverlay, isScriptable, toPage } from "../lib/page.js";
 import { suggestActions, presetsFor } from "../lib/suggest.js";
 import { runAgent } from "../lib/agent.js";
-import { speak, stopSpeaking, record } from "../lib/voice.js";
+import { speak, stopSpeaking, record, listen, cue } from "../lib/voice.js";
 import { Field, Icon, Segmented, GridGlyph, DistanceMeter } from "./ui.jsx";
 import { Onboarding, DEMO_SITES } from "./Onboarding.jsx";
 import { Settings } from "./Settings.jsx";
@@ -58,6 +58,7 @@ function Main({ s, update }) {
   const [showSettings, setShowSettings] = useState(false);
   const [typed, setTyped] = useState("");
   const [rec, setRec] = useState(null);
+  const [listening, setListening] = useState(false);
   const [toast, setToast] = useState(null);
 
   const onSelect = useCallback((q) => {
@@ -86,8 +87,10 @@ function Main({ s, update }) {
     }
   }, []);
 
+  const voicePromptRef = useRef(() => {});
   const gaze = useGaze({
     grid: s.grid, onSelect, sound: true,
+    onTripleBlink: () => voicePromptRef.current(),
     modelBaseUrl: chrome.runtime.getURL(""),
     // The fixation dead-zone is in this panel's pixels; scale it to the page the user looks at.
     smoothing: { deadzonePx: (22 * innerWidth) / Math.max(320, pageW) },
@@ -140,6 +143,13 @@ function Main({ s, update }) {
     if (!pageOk || !gaze.calibrated || calibrating) return;
     toPage("gaze", gaze.gaze ? { x: gaze.gaze.x, y: gaze.gaze.y, cell: gaze.quadrant, blink: gaze.blinkProgress } : { x: null });
   }, [gaze.gaze, gaze.quadrant, gaze.blinkProgress, gaze.calibrated, calibrating, pageOk]);
+
+  useEffect(() => {
+    if (!pageOk) return;
+    const visible = gaze.calibrated && !calibrating && mode !== "off";
+    toPage("tuner", { visible, status: gaze.distance.status, ratio: gaze.distance.ratio });
+  }, [gaze.distance.status, gaze.distance.ratio, gaze.calibrated, calibrating, mode, tab?.id, pageOk, hello]);
+  useEffect(() => { if (pageOk && gaze.blinkCount) toPage("blinks", { n: gaze.blinkCount }); }, [gaze.blinkCount, pageOk]);
 
   // ---- camera ----------------------------------------------------------------------------------
   const startCamera = useCallback(async () => {
@@ -277,6 +287,52 @@ function Main({ s, update }) {
     runAction({ emoji: "💬", title: task.length > 34 ? `${task.slice(0, 32)}…` : task, detail: "Your request", task, steps: [] });
   };
 
+  // Triple blink → listen → Voxtral → (read back, long-blink Yes/No) → agent.
+  const listenRef = useRef(null);
+  const voicePrompt = useCallback(async () => {
+    if (listenRef.current) { listenRef.current.stop(); return; } // blink again to send early
+    if (modeRef.current === "off" || calibratingRef.current || runningRef.current || confirmRef.current) return;
+    const cfg = sRef.current;
+    if (!cfg.mistralKey) { setToast("Add a Mistral key in Settings to speak your task."); setShowSettings(true); return; }
+    if (!cfg.hKey) { setToast("Add your H Company key in Settings to run agents."); setShowSettings(true); return; }
+    const pageMsg = (m) => toPage("voice", m);
+    let h;
+    try {
+      toPage("grid", { visible: false });
+      setArmed(null);
+      pageMsg({ state: "listen", level: 0 });
+      h = await listen({
+        hints: [host(tabRef.current?.url), tabRef.current?.title, ...actionsRef.current.map((a) => a.title)],
+        onLevel: (l) => pageMsg({ state: "listen", level: l }),
+        onPhase: () => pageMsg({ state: "think" }),
+      });
+    } catch (e) {
+      pageMsg({ state: null }); cue("error");
+      setToast(e.name === "NotAllowedError" ? "Microphone blocked. Allow it from the camera page in Settings." : e.message);
+      return;
+    }
+    listenRef.current = h; setListening(true);
+    try {
+      const text = await h.done;
+      listenRef.current = null; setListening(false);
+      if (!text) { pageMsg({ state: null }); cue("error"); setToast("I didn't catch that. Triple-blink and try again."); return; }
+      cue("done");
+      pageMsg({ state: "heard", text: `“${text}”` });
+      setTyped(text);
+      let ok = true;
+      if (sRef.current.confirmVoice) {
+        await new Promise((r) => setTimeout(r, 600));
+        pageMsg({ state: null });
+        ok = await confirm(`I heard: ${text}. Run it?`);
+      }
+      pageMsg({ state: null });
+      if (ok) runTyped(text); else setTyped("");
+    } catch (e) {
+      pageMsg({ state: null }); cue("error"); setToast(e.message);
+    } finally { listenRef.current = null; setListening(false); pageMsg({ state: null }); }
+  }, [confirm]); // eslint-disable-line
+  voicePromptRef.current = voicePrompt;
+
   const dictate = async () => {
     if (rec) {
       const r = rec; setRec(null);
@@ -338,7 +394,7 @@ function Main({ s, update }) {
               </div>
               {(gaze.status === "ready" || gaze.status === "tracking") && !gaze.calibrated && <div style={{ marginTop: 8 }}><DistanceMeter distance={gaze.distance} /></div>}
               {mode !== "off" && !gaze.calibrated && <p className="muted" style={{ marginTop: 8 }}>Calibrate first to see the grid on the page.</p>}
-              {mode === "control" && gaze.calibrated && <p className="muted" style={{ marginTop: 8 }}>Look at a tile on the page, <b>long-blink</b> to pick it, <b>long-blink again</b> to start.</p>}
+              {mode === "control" && gaze.calibrated && <p className="muted" style={{ marginTop: 8 }}>Look at a tile on the page, <b>long-blink</b> to pick it, <b>long-blink again</b> to start. Or <b>blink 3 times quickly</b> and say your task.</p>}
               {calError && <p className="err">{calError}</p>}
               {gaze.error && <p className="err">{String(gaze.error.message || gaze.error)}</p>}
               {camError && <p className="err">{camError}</p>}

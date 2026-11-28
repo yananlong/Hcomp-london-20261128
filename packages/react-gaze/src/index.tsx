@@ -1,3 +1,4 @@
+import { TripleBlinkDetector } from "./blinks";
 import { playCellTone } from "./sound";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GazeEngine, type StepOut, type TargetFn } from "./engine";
@@ -10,6 +11,7 @@ import {
 
 export type { StepOut } from "./engine";
 export { OneEuro2D } from "./filter";
+export { TripleBlinkDetector, type TripleBlinkOptions } from "./blinks";
 export { playCellTone, cellFrequency, cellNote } from "./sound";
 export { CALIBRATION_PLAN, CALIBRATION_POINTS, VALIDATION_POINTS, cellOf, axisEdges, cellCentres, quadrantOf, scoreValidation } from "./calibration";
 export type { CalibrationQuality, GazePoint, PlanStep, PointResult, Quadrant, GridSize } from "./calibration";
@@ -76,6 +78,8 @@ export interface UseGazeOptions {
   sound?: boolean;
   /** Fired on a long blink with the quadrant you were looking at just before closing your eyes. */
   onSelect?: (q: Quadrant) => void;
+  /** Fired when three quick blinks are detected in a row (see `TripleBlinkDetector`). Only while calibrated. */
+  onTripleBlink?: () => void;
 }
 
 // ---- backend (main thread: MediaPipe cannot start inside an ES-module worker) ------------------------------------------------
@@ -144,6 +148,9 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const calibratedRef = useRef(false);
   const fitting = useRef(false);
   const onSelect = useRef(opts.onSelect); onSelect.current = opts.onSelect;
+  const onTriple = useRef(opts.onTripleBlink); onTriple.current = opts.onTripleBlink;
+  const triple = useRef(new TripleBlinkDetector());
+  const [blinkCount, setBlinkCount] = useState(0);
   const soundOn = useRef(true); soundOn.current = opts.sound ?? true;
   const longBlinkMs = useRef(opts.longBlinkMs ?? 400); longBlinkMs.current = opts.longBlinkMs ?? 400;
   const [grid, setGridState] = useState<GridSize>(opts.grid ?? 2);
@@ -184,6 +191,13 @@ export function useGaze(opts: UseGazeOptions = {}) {
       distEma.current = 0;
       setDistance((p) => (p.status === "no-face" ? p : { status: "no-face", cm: 0, ref: calDist.current ?? DEFAULT_DISTANCE_CM, ratio: 0 }));
     }
+
+    // Triple blink: three quick blinks. Fed every frame (the detector debounces and resets itself).
+    if (!calibrating.current && calibratedRef.current) {
+      const fired = triple.current.push(now, r.face, r.open);
+      setBlinkCount((c) => (c === triple.current.count ? c : triple.current.count));
+      if (fired) onTriple.current?.();
+    } else if (triple.current.count) { triple.current.reset(); setBlinkCount(0); }
 
     // Long blink = select. Only counts when the face is visible and eyes are closed (not a lost face).
     if (!calibrating.current && calibratedRef.current) {
@@ -393,7 +407,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
   }, []);
   useEffect(() => stop, [stop]);
 
-  return { status, progress, error, gaze, face, calibrated, quadrant, grid, setGrid, blinkProgress, selected, distance, start, calibrate, waitForFace, stop };
+  return { status, progress, error, gaze, face, calibrated, quadrant, grid, setGrid, blinkProgress, blinkCount, selected, distance, start, calibrate, waitForFace, stop };
 }
 
 // ---- calibration UI ---------------------------------------------------------------------------
