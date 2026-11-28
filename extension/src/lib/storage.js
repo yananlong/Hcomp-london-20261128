@@ -1,0 +1,48 @@
+// Settings live in chrome.storage.local (this browser profile only; never synced).
+import { useEffect, useState, useCallback } from "react";
+
+export const DEFAULTS = {
+  hKey: "",
+  mistralKey: "",
+  agentModel: "holo3-1-35b-a3b",
+  suggestModel: "holo3-1-35b-a3b",
+  ttsModel: "voxtral-mini-tts-3-0",
+  sttModel: "voxtral-mini-transcribe-3",
+  voice: "gb_jane_neutral",
+  muted: false,
+  grid: 2,
+  profile: "",
+  onboarded: false,
+  maxSteps: 25,
+};
+
+const area = () => globalThis.chrome?.storage?.local;
+
+export async function loadSettings() {
+  const a = area();
+  if (!a) return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("glance") || "{}") };
+  return { ...DEFAULTS, ...(await a.get(Object.keys(DEFAULTS))) };
+}
+
+export async function saveSettings(patch) {
+  const a = area();
+  if (!a) { localStorage.setItem("glance", JSON.stringify({ ...(await loadSettings()), ...patch })); return; }
+  await a.set(patch);
+}
+
+/** [settings, update(patch)] kept in sync with storage (other panels too). */
+export function useSettings() {
+  const [s, setS] = useState(null);
+  useEffect(() => {
+    let live = true;
+    loadSettings().then((v) => live && setS(v));
+    const on = (changes, name) => {
+      if (name !== "local") return;
+      setS((p) => p && Object.fromEntries(Object.entries(p).map(([k, v]) => [k, k in changes ? changes[k].newValue ?? DEFAULTS[k] : v])));
+    };
+    globalThis.chrome?.storage?.onChanged?.addListener(on);
+    return () => { live = false; globalThis.chrome?.storage?.onChanged?.removeListener(on); };
+  }, []);
+  const update = useCallback((patch) => { setS((p) => ({ ...p, ...patch })); return saveSettings(patch); }, []);
+  return [s, update];
+}
