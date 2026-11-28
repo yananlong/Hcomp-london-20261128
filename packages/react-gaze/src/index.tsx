@@ -109,6 +109,8 @@ const HOP_MS = 450; // quick glide between steps that aren't joined
 const LAG_MS = 180; // eyes trail a moving dot by about this much
 const MIN_SAMPLES = 5;
 const MAX_EXTRA_MS = 2500;
+const VALIDATE_SETTLE_MS = 450; // held-out checks are quick: the dot is already near
+const VALIDATE_CAPTURE_MS = 450;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ---- hook -------------------------------------------------------------------------------------
@@ -127,6 +129,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const raw = useRef<{ x: number; y: number; face: boolean; open: boolean; distance: number; collected: number; t: number } | null>(null);
   const calibrating = useRef(false);
   const calibratedRef = useRef(false);
+  const fitting = useRef(false);
   const onSelect = useRef(opts.onSelect); onSelect.current = opts.onSelect;
   const longBlinkMs = useRef(opts.longBlinkMs ?? 800); longBlinkMs.current = opts.longBlinkMs ?? 800;
   const quadRef = useRef<Quadrant | null>(null);
@@ -226,7 +229,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
       const loop = async () => {
         if (!alive.current) return;
         const vid = video.current;
-        if (vid && vid.readyState >= 2 && vid.videoWidth) {
+        if (vid && vid.readyState >= 2 && vid.videoWidth && !fitting.current) {
           const r = await b.step(convertVideoFrameToImageData(vid), vid.currentTime);
           if (r && alive.current) handle(r);
         }
@@ -260,10 +263,10 @@ export function useGaze(opts: UseGazeOptions = {}) {
     return false;
   }, []);
 
-  const captureAt = async (p: GazePoint, show: CalibrationShow, validate: boolean, info?: CalibrationInfo) => {
+  const captureAt = async (p: GazePoint, show: CalibrationShow, validate: boolean, info?: CalibrationInfo, ready?: Promise<unknown>) => {
     const b = backend.current!;
     show(p, validate ? "validate-settle" : "settle", info);
-    await sleep(SETTLE_MS);
+    await Promise.all([sleep(validate ? VALIDATE_SETTLE_MS : SETTLE_MS), ready]); // `ready`: the fit, overlapped with the first check
     show(p, validate ? "validate-capture" : "capture", info);
     if (!validate) b.begin(p.x, p.y);
     const preds: [number, number][] = [];
@@ -276,8 +279,9 @@ export function useGaze(opts: UseGazeOptions = {}) {
         else if (r.distance > 0) distSamples.current.push(r.distance);
         n = validate ? preds.length : r.collected;
       }
-      if (el >= CAPTURE_MS && n >= MIN_SAMPLES) break;
-      if (el >= CAPTURE_MS + MAX_EXTRA_MS) break;
+      const want = validate ? VALIDATE_CAPTURE_MS : CAPTURE_MS;
+      if (el >= want && n >= (validate ? 3 : MIN_SAMPLES)) break;
+      if (el >= want + MAX_EXTRA_MS) break;
     }
     if (!validate) await b.end();
     return preds;
@@ -324,11 +328,18 @@ export function useGaze(opts: UseGazeOptions = {}) {
           else await traceLine(st, show, info);
           at = stepEnd(st);
         }
-        show(null, "fitting", { step: steps, steps });
-        const fit = await b.fit();
+        // Fit while the first check dot is already on screen, so there is no "Fitting…" dead time.
+        // The tracking loop pauses so the fit gets the whole main thread, and resumes when it is done.
+        fitting.current = true;
+        const t0 = performance.now();
+        const fitP = new Promise<{ targets: number; samples: number }>((res, rej) => {
+          setTimeout(() => b.fit().then(res, rej).finally(() => { fitting.current = false; }), 50); // let the dot paint first
+        });
         filter.current.reset();
         const preds: [number, number][][] = [];
-        for (const p of VALIDATION_POINTS) preds.push(await captureAt(p, show, true, { step: steps, steps }));
+        for (const [i, p] of VALIDATION_POINTS.entries()) preds.push(await captureAt(p, show, true, { step: steps, steps }, i === 0 ? fitP : undefined));
+        const fit = await fitP;
+        console.debug(`[react-gaze] fit: ${fit.samples} frames, ${Math.round(performance.now() - t0)} ms (incl. first check dot)`);
         show(null, "fitting", { step: steps, steps });
         const sc = scoreValidation(VALIDATION_POINTS, preds, innerWidth, innerHeight);
         const { hits, quality, errorPx, perPoint, accepted } = sc;

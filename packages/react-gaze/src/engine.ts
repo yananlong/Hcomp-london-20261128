@@ -16,13 +16,19 @@ export interface StepOut {
   timestamp: number;
 }
 
+const MAX_PER_TARGET = 8;
+
 interface Sample { eye: ImageData; head: number[]; origin: number[]; pred: number[]; x: number; y: number; }
 
 /** Where the user should be looking right now (viewport fractions), or null to skip this frame. */
 export type TargetFn = (nowMs: number) => { x: number; y: number } | null;
 
-/** Cap on frames sent to the fit, so long journeys stay fast. */
-const MAX_FIT_SAMPLES = 420;
+/**
+ * Cap on frames sent to the fit. Cost is linear in this (every frame goes through the CNN on the
+ * main thread), and a 2x3 affine map is well determined by ~100 frames spread over the whole screen.
+ * Subsampled with an even stride so every line and point of the journey stays represented.
+ */
+const MAX_FIT_SAMPLES = 96;
 
 export class GazeEngine {
   private t = new WebEyeTrack(60, 60);
@@ -70,7 +76,7 @@ export class GazeEngine {
   /** x, y: viewport fractions in [0,1]. */
   beginCapture(x: number, y: number) { this.capture = { x, y, samples: [] }; }
 
-  /** Close the window; keeps the most self-consistent 70% of frames (min 3). */
+  /** Close the window; keeps the most self-consistent frames (min 3, max 8). */
   endCapture(): number {
     const c = this.capture;
     this.capture = null;
@@ -81,7 +87,10 @@ export class GazeEngine {
     const ranked = c.samples
       .map((s) => ({ s, d: Math.hypot(s.pred[0] - mx, s.pred[1] - my) }))
       .sort((a, b) => a.d - b.d);
-    const keep = ranked.slice(0, Math.max(3, Math.ceil(ranked.length * 0.7))).map((r) => r.s);
+    // Most self-consistent 70%, capped: the fit cost scales with sample count and a handful of
+    // clean frames per corner is plenty for a 2x3 affine map.
+    const n = Math.min(MAX_PER_TARGET, Math.max(3, Math.ceil(ranked.length * 0.7)));
+    const keep = ranked.slice(0, n).map((r) => r.s);
     this.targets.push(keep);
     return keep.length;
   }
@@ -114,7 +123,9 @@ export class GazeEngine {
       all.map((a) => a.head),
       all.map((a) => a.origin),
       all.map((a) => [a.x - 0.5, a.y - 0.5]),
-      10, // inner steps
+      // 0 gradient steps: WebEyeTrack's inner step is lr 1e-5 (a near no-op) but costs a full CNN
+      // forward/backward over every sample. The affine map it fits first does the personalisation.
+      0,
     );
     return { targets: this.targets.length, samples: all.length };
   }
