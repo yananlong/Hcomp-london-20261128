@@ -6,6 +6,7 @@ import { suggestActions, presetsFor } from "../lib/suggest.js";
 import { runAgent } from "../lib/agent.js";
 import { speak, stopSpeaking, record, listen, cue } from "../lib/voice.js";
 import { Field, Icon, Segmented, GridGlyph, DistanceMeter } from "./ui.jsx";
+import { flowFor } from "../lib/flows.js";
 import { Onboarding, DEMO_SITES } from "./Onboarding.jsx";
 import { Settings } from "./Settings.jsx";
 
@@ -201,15 +202,15 @@ function Main({ s, update }) {
     try {
       toPage("grid", { visible: false }, t.id);
       toPage("cal:begin", {}, t.id);
-      caption("Look at the dot");
-      await speak("Look at the dot and follow it with your eyes. Keep your head still.");
+      caption("Look at the black dot");
+      await speak("Look at the black dot and follow it with your eyes. Keep your head still.");
       if (!(await gazeRef.current.waitForFace(800, 20_000))) throw new Error("I can't see your face. Check the light and the camera, then try again.");
       caption("");
       const said = { trace: false, validate: false };
       const r = await gazeRef.current.calibrate((target, phase, info) => {
         toPage("cal:show", { target, phase, info }, t.id);
         if (phase === "trace" && !said.trace) { said.trace = true; caption("Follow the dot as it glides"); speak("Now follow it as it glides."); setTimeout(() => caption(""), 2500); }
-        if (phase.startsWith("validate") && !said.validate) { said.validate = true; caption("Quick check: look at each dot"); speak("Nearly done. Look at each dot."); }
+        if (phase.startsWith("validate") && !said.validate) { said.validate = true; caption("Quick check: look at each black dot"); speak("Nearly done. Look at each black dot."); }
       });
       setCalResult(r);
       speak(r.quality === "poor" ? `Calibration was shaky: ${r.hits} of ${r.total} checks. You may want to recalibrate.` : `Calibration ${r.quality}. ${r.hits} of ${r.total} checks landed.`);
@@ -281,10 +282,10 @@ function Main({ s, update }) {
     if (!sRef.current.hKey) { setToast("Add your H Company key in Settings to run agents."); setShowSettings(true); return; }
     const ctl = new AbortController(); abortRef.current = ctl;
     runningRef.current = true;
-    setRun({ action, idx, thread: [
-      { type: "user", text: action.task },
-      ...(action.steps?.length ? [{ type: "assistant", text: "Here's my plan:", plan: action.steps }] : []),
-    ], status: "running", answer: null, waiting: null });
+    const hasFlow = !!flowFor(action, t.url);
+    setRun({ action, idx, thread: hasFlow
+      ? [{ type: "user", text: action.title }, { type: "assistant", text: "Sure. A few quick questions first." }]
+      : [{ type: "user", text: action.task }, ...(action.steps?.length ? [{ type: "assistant", text: "Here's my plan:", plan: action.steps }] : [])], status: "running", answer: null, waiting: null });
     speak(`Starting: ${action.title}.`);
     const onEvent = (ev) => setRun((r) => {
       if (!r) return r;
@@ -297,10 +298,25 @@ function Main({ s, update }) {
       return { ...r, thread, waiting: null };
     });
     try {
+      // Hard-coded booking flows: the panel asks every question itself, one bubble at a time.
+      const flow = flowFor(action, t.url);
+      if (flow) {
+        const answers = {};
+        for (const q of flow.questions) {
+          if (q.when && !q.when(answers)) continue;
+          const a = await ask(q.question, q.options);
+          if (ctl.signal.aborted || !a) throw new DOMException("Stopped", "AbortError");
+          answers[q.key] = a;
+        }
+        const built = flow.build(answers);
+        action = { ...action, task: built.task, steps: built.steps, questions: [] };
+        setRun((r) => r && ({ ...r, thread: [...r.thread, { type: "assistant", text: "Thanks, that's everything. Here's my plan:", plan: built.steps }] }));
+      }
       const res = await runAgent({ tabId: t.id, action, settings: sRef.current, signal: ctl.signal, onEvent, confirm, ask });
       setRun((r) => ({ ...r, status: res.ok ? "done" : "stopped", answer: res.answer, thread: [...r.thread, { type: "assistant", text: res.answer, final: true, bad: !res.ok }] }));
       speak(res.answer);
     } catch (e) {
+      if (e.name === "AbortError") { setRun((r) => ({ ...r, status: "stopped", answer: "Stopped.", thread: [...r.thread, { type: "assistant", text: "Stopped.", final: true, bad: true }] })); return; }
       setRun((r) => ({ ...r, status: "error", answer: e.message, thread: [...r.thread, { type: "assistant", text: e.message, final: true, bad: true }] }));
       speak("Sorry, the agent hit a problem.");
     } finally {
@@ -386,7 +402,8 @@ function Main({ s, update }) {
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 5000); return () => clearTimeout(id); }, [toast]);
 
   const openSite = (url) => chrome.tabs.update(tabRef.current?.id, { url });
-  const ctl = { pageOk, calibrate, calibrating, calResult, calError, camError, startCamera, setMode, testHits, actions, openSite };
+  const runCard = run ? <RunCard run={run} confirmQ={confirmQ} onStop={stop} onClose={() => setRun(null)} gazeOn={gaze.calibrated} /> : null;
+  const ctl = { runAction, runCard, running, pageOk, calibrate, calibrating, calResult, calError, camError, startCamera, setMode, testHits, actions, openSite };
 
   // ---- render ----------------------------------------------------------------------------------
   const gazeChip = gaze.status === "loading" ? ["live", `Loading ${gaze.progress}`]

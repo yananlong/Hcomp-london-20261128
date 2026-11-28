@@ -6,15 +6,15 @@ import { SCHEMA, buildSuggestPrompt, parseSuggestions } from "./suggestPrompt.js
 import { shrink } from "./cdp.js";
 import { toPage, withOverlayHidden } from "./page.js";
 
-const A = (emoji, title, detail, task, steps, questions = []) => ({ emoji, title, detail, task, steps, questions });
+const A = (emoji, title, detail, task, steps, questions = [], flow) => ({ emoji, title, detail, task, steps, questions, flow });
 
 export const PRESETS = [
   {
     match: /(^|\.)booking\.com$/,
     actions: [
-      A("🏨", "Find a hotel", "London, this weekend", "Search for a hotel in London for this coming Friday to Sunday for 2 adults, then show the results sorted by review score. Stop before booking.", ["Type London in the destination box", "Pick Friday to Sunday", "Set 2 adults", "Search", "Sort by review score"], ["Which city or area?", "Which dates?", "How many guests and rooms?", "What budget per night?", "Any must-haves (breakfast, free cancellation, pool)?"]),
-      A("✈️", "Book a flight", "London → Paris", "Open Flights and search one-way economy flights from London to Paris next Friday for 1 adult. Show the cheapest results. Stop before any payment.", ["Open the Flights tab", "Set London → Paris", "Pick next Friday", "Search", "Sort by cheapest"], ["Where from and to?", "Which dates, one-way or return?", "How many passengers?", "Which cabin class?", "Direct only, or cheapest?"]),
-      A("🚗", "Rent a car", "Heathrow, 3 days", "Open Car rentals and search for a car picked up at London Heathrow next Monday for 3 days.", ["Open Car rentals", "Pick-up: Heathrow", "Choose dates", "Search"], ["Where to pick up?", "Which dates and times?", "Which size of car?", "Driver age?"]),
+      A("🏨", "Find a hotel", "London, this weekend", "Search for a hotel in London for this coming Friday to Sunday for 2 adults, then show the results sorted by review score. Stop before booking.", ["Type London in the destination box", "Pick Friday to Sunday", "Set 2 adults", "Search", "Sort by review score"], ["Which city or area?", "Which dates?", "How many guests and rooms?", "What budget per night?", "Any must-haves (breakfast, free cancellation, pool)?"], "hotel"),
+      A("✈️", "Book a flight", "London → Paris", "Open Flights and search one-way economy flights from London to Paris next Friday for 1 adult. Show the cheapest results. Stop before any payment.", ["Open the Flights tab", "Set London → Paris", "Pick next Friday", "Search", "Sort by cheapest"], ["Where from and to?", "Which dates, one-way or return?", "How many passengers?", "Which cabin class?", "Direct only, or cheapest?"], "flight"),
+      A("🚗", "Rent a car", "Heathrow, 3 days", "Open Car rentals and search for a car picked up at London Heathrow next Monday for 3 days.", ["Open Car rentals", "Pick-up: Heathrow", "Choose dates", "Search"], ["Where to pick up?", "Which dates and times?", "Which size of car?", "Driver age?"], "car"),
       A("⭐", "Top rated stays", "Score 9+", "On the current search results, filter to properties with a review score of 9 or more.", ["Find the review score filter", "Tick 9+", "Wait for results"]),
       A("💷", "Cheapest first", "Sort by price", "Sort the current results by price, lowest first.", ["Open sort menu", "Choose lowest price"]),
       A("🚕", "Airport taxi", "Heathrow → centre", "Open Airport taxis and search for a taxi from London Heathrow to central London tomorrow at 10:00.", ["Open Airport taxis", "Set pick-up and drop-off", "Choose time", "Search"], ["Which airport and where to?", "What date and time?", "How many passengers and bags?"]),

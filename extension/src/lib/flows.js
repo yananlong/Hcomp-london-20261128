@@ -1,0 +1,98 @@
+// Hard-coded booking flows for booking.com. The panel asks these questions itself, one at a time, with
+// fixed options (the user can also type or say any answer). The answers are folded into a precise task and
+// a fixed step plan for the Holo agent, which still asks again at the real forks (which hotel, which fare).
+const opt = (...o) => o;
+
+const hotel = {
+  questions: [
+    { key: "where", question: "Where do you want to stay?", options: opt("London", "Paris", "Rome", "New York") },
+    { key: "when", question: "Which dates?", options: opt("This weekend", "Next weekend", "Next week for 3 nights", "Next month for a week") },
+    { key: "who", question: "Who is going?", options: opt("1 adult", "2 adults", "2 adults, 2 children", "4 adults, 2 rooms") },
+    { key: "budget", question: "What is your budget per night?", options: opt("Under £100", "£100 to £200", "£200 to £350", "No limit") },
+    { key: "must", question: "Anything it must have?", options: opt("Free cancellation", "Breakfast included", "Swimming pool", "Nothing in particular") },
+    { key: "sort", question: "How should I rank the results?", options: opt("Best reviewed", "Lowest price", "Closest to the centre") },
+  ],
+  build: (a) => ({
+    task: `On booking.com, find a hotel. Destination: ${a.where}. Dates: ${a.when}. Guests: ${a.who}. Budget per night: ${a.budget}. Must have: ${a.must}. Rank by: ${a.sort}. Work through the steps in order. When the results show, read the top 3 or 4 matching properties (name, score, price) and ask me which one to open with ask_choice. Open it, then ask me which room to pick the same way. Stop before entering any personal or payment details.`,
+    steps: [
+      "Open Stays and type the destination",
+      "Pick the check-in and check-out dates",
+      "Set guests and rooms",
+      "Press Search",
+      `Apply filters: ${a.budget}, ${a.must}`,
+      `Sort by ${a.sort}`,
+      "Ask which property to open",
+      "Ask which room, stop before payment",
+    ],
+  }),
+};
+
+const flight = {
+  questions: [
+    { key: "trip", question: "One-way or return?", options: opt("One-way", "Return") },
+    { key: "from", question: "Where are you flying from?", options: opt("London", "Manchester", "Edinburgh", "Dublin") },
+    { key: "to", question: "Where to?", options: opt("Paris", "Barcelona", "New York", "Rome") },
+    { key: "out", question: "When do you leave?", options: opt("Tomorrow", "Next Friday", "In two weeks", "Next month") },
+    { key: "back", question: "When do you come back?", options: opt("2 days later", "A week later", "Two weeks later"), when: (a) => a.trip === "Return" },
+    { key: "who", question: "How many travellers?", options: opt("1 adult", "2 adults", "2 adults, 1 child", "4 adults") },
+    { key: "cabin", question: "Which cabin?", options: opt("Economy", "Premium economy", "Business") },
+    { key: "pref", question: "What matters most?", options: opt("Cheapest", "Fastest", "Direct flights only") },
+  ],
+  build: (a) => ({
+    task: `On booking.com, book a flight (search and choose only). ${a.trip}, from ${a.from} to ${a.to}, leaving ${a.out}${a.trip === "Return" ? `, coming back ${a.back}` : ""}. Travellers: ${a.who}. Cabin: ${a.cabin}. Priority: ${a.pref}. Work through the steps in order. When results show, read the 3 or 4 best flights (airline, times, price) and ask me which one with ask_choice. Then ask me which fare to take the same way. Stop before entering passenger or payment details.`,
+    steps: [
+      "Open the Flights tab",
+      `Set ${a.trip}, ${a.from} to ${a.to}`,
+      "Pick the travel dates",
+      `Set travellers and ${a.cabin} cabin`,
+      "Press Search",
+      `Sort by ${a.pref}`,
+      "Ask which flight to choose",
+      "Ask which fare, stop before details",
+    ],
+  }),
+};
+
+const car = {
+  questions: [
+    { key: "where", question: "Where do you pick the car up?", options: opt("London Heathrow", "London Gatwick", "Central London", "Paris Charles de Gaulle") },
+    { key: "when", question: "Which dates?", options: opt("This weekend", "Next Monday for 3 days", "Next week for a week", "Next month for 2 weeks") },
+    { key: "size", question: "What size of car?", options: opt("Small", "Medium", "SUV", "Van or people carrier") },
+    { key: "gear", question: "Automatic or manual?", options: opt("Automatic", "Manual", "Either") },
+    { key: "age", question: "Driver's age?", options: opt("Under 25", "25 to 65", "Over 65") },
+  ],
+  build: (a) => ({
+    task: `On booking.com, rent a car (search and choose only). Pick-up: ${a.where}. Dates: ${a.when}. Car size: ${a.size}. Gearbox: ${a.gear}. Driver age: ${a.age}. Work through the steps in order. When results show, read the 3 or 4 best offers (car, supplier, price) and ask me which one with ask_choice. Stop before entering driver or payment details.`,
+    steps: [
+      "Open Car rentals",
+      "Type the pick-up location",
+      "Pick the dates and times",
+      "Set the driver's age",
+      "Press Search",
+      `Filter: ${a.size}, ${a.gear}`,
+      "Ask which offer to choose",
+      "Stop before driver details",
+    ],
+  }),
+};
+
+export const FLOWS = { hotel, flight, car };
+
+/** Which flow, if any, an action belongs to: an explicit `flow` key, or (on booking.com) its title. */
+export function flowFor(action, url) {
+  if (action.flow) return FLOWS[action.flow] || null;
+  let host = ""; try { host = new URL(url).hostname; } catch { /* not a URL */ }
+  if (!/(^|\.)booking\.com$/.test(host)) return null;
+  const t = `${action.title} ${action.task}`;
+  if (/\bflight|fly\b/i.test(t)) return flight;
+  if (/\bcar\b.*\brent|rent.*\bcar|car hire/i.test(t)) return car;
+  if (/\bhotel|stay|accommodation/i.test(t) && /\b(find|book|search)/i.test(t)) return hotel;
+  return null;
+}
+
+/** Sign-in helper used by onboarding. The agent never types secrets; the user does that part. */
+export const SIGN_IN = {
+  emoji: "🔐", title: "Sign in with Google", detail: "Booking.com",
+  task: "Open https://account.booking.com/sign-in. If I am already signed in (my name or a profile menu shows at the top right), say so and finish. Otherwise click the 'Google' sign-in button (if there is no Google button, use Apple or Facebook). When Google opens (a new tab or a popup) and shows an account chooser, ask me which account with ask_choice, using the account names or emails shown, then click it. If it asks for a password, a code or any secret, do not type anything: finish with a short answer asking me to complete that step myself. When I am signed in, finish.",
+  steps: ["Open the Booking.com sign-in page", "Click Continue with Google", "Ask which Google account", "Hand over for any password"],
+};

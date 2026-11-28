@@ -20,14 +20,8 @@
 #dim{background:rgba(237,235,230,.78);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);transition:opacity .3s cubic-bezier(.2,.8,.2,1)}
 #route{position:fixed;inset:0;width:100%;height:100%}
 #route line{stroke:rgba(20,20,20,.18);stroke-width:1.5;stroke-linecap:round;stroke-dasharray:2 8}
-#dot{position:fixed;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:#fff;
-  box-shadow:0 0 0 1px rgba(20,20,20,.08),0 8px 20px -6px rgba(20,20,20,.3);transition:left .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1)}
-#dot::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#141414}
-#dot.validate{background:#141414}#dot.validate::after{background:#fff}
-#dot.capture{animation:shrink var(--cap,900ms) cubic-bezier(.4,0,.2,1) forwards}
-#dot.pulse{animation:pulse 1.4s ease-in-out infinite}
-@keyframes shrink{from{transform:scale(1)}to{transform:scale(.55)}}
-@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+#dot{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#000;
+  transition:left .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1)}
 #caption{position:fixed;left:50%;bottom:7vh;transform:translateX(-50%);padding:12px 20px;border-radius:14px;font-size:17px;max-width:70vw;text-align:center;color:#2B2926;animation:rise .3s cubic-bezier(.2,.8,.2,1)}
 @keyframes rise{from{opacity:0;transform:translate(-50%,6px)}}
 /* The grid: blurred page behind, grey cells; the cell you look at becomes a white lifted card. */
@@ -153,7 +147,7 @@
       if (phase === "capture" || phase === "validate-capture") {
         dot.style.setProperty("--cap", phase === "capture" ? "900ms" : "450ms");
         dot.classList.add("capture");
-      } else dot.classList.add("pulse");
+      }
     }
   }
   function calEnd() { show(dim, false); show(dot, false); show(route, false); show(caption, false); }
