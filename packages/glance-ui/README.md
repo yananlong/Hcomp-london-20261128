@@ -75,20 +75,23 @@ A 3 × 3 grid has nine cells, numbered in reading order:
 
   The mark repeats the meaning, so colour is never the only signal. Ink text on every one of these shades is at least 4.5:1.
 - Don't add colours outside these tokens.
-- **The gaze glow** (`--gaze-a` pink, `--gaze-b` lilac) is the one colour with no meaning. It only shows where you
-  are looking on the page. It blends with `multiply`, so it never lowers text contrast, and it fades out while you're
-  on a target, because the target then shows it.
+- The answer tiles use soft white → colour gradients in **OKLCH** (`--pos-wash`, `--neu-wash`, `--neg-wash`, and
+  `-strong` for the looked-at tile). Ink text stays ≥ 7:1 on all of them.
 
-### The look: a stationery notebook
+### The look: a macOS utility window
 
-| Element | Style | Token or class |
-|---|---|---|
-| Full-screen pages | Dot-grid notebook paper | `--dots`, in shell.css |
-| Targets | Paper cards that lift off the page | `--lift` |
-| Looked-at target | Registration corner marks (`.target::before`) | |
-| Long-blink / dwell progress | A ruler filling along the bottom edge (`.fill`) | |
-| •• command tabs | A strip of washi tape: square ends, slightly turned, faintly striped | |
-| Overlay tiles | Coloured paper in their row colour | |
+Heavily based on a minimal Mac sidebar (Notion / OpenAI style), in our palette and type.
+
+| Element | Style |
+|---|---|
+| Overlay background | Frosted blur (`backdrop-filter`), so the page never reads through the gaps |
+| Surfaces | Solid paper, never translucent; 1px hairline edge (`--hair`), radius 18px on the 3 × 3 |
+| Looked-at target | Colour deepens + 1.5px ink ring + a soft shadow, like a selected sidebar row |
+| Long-blink / dwell progress | A 4px ink bar filling along the bottom edge (`.fill`, driven by `--p`) |
+| •• command tabs | Flat, soft-grey buttons (`--fill`), radius 10px; white with a hairline when the tile is looked at |
+| Icons | Thin 1.6px strokes |
+| Context | Lives **inside** the grid: the overlay's centre cell (`.ov-status`) shows mode · bank and the question, or "You said …" for 2.5 s. It is not a target, so it is a safe place to rest the eyes |
+| Gaze indicator | None besides the looked-at target: no glow follows the eyes |
 
 ## 4. Components
 
