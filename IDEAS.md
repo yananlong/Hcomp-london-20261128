@@ -8,4 +8,4 @@ We want to incorporate eye-tracking and computer vision to help people interact 
 ### Use Cases
 
 1. Checking into flights
-2. Train tickets and cancellations
+2. Train tickets and cancellations 
