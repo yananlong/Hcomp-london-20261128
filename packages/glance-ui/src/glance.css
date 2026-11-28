@@ -13,14 +13,15 @@
   --pos: #B2E3C3; --pos-strong: #3DB46E;
   --neu: #E8DFCB; --neu-strong: #C9BB9B;
   --neg: #F7B0A6; --neg-strong: #EC5D4F;
-  /* Stationery: dot-grid notebook paper, cards that lift off the page, a soft gaze glow.
-     The glow is the only colour that carries no meaning: it just shows where you are looking. */
-  --dot: rgba(20, 20, 20, .11);
-  --dots: radial-gradient(var(--dot) 1.2px, transparent 1.7px) 0 0 / 28px 28px;
-  --lift: 0 1px 2px rgba(20, 20, 20, .07), 0 16px 30px -20px rgba(20, 20, 20, .38);
+  /* Utility-window minimalism (Muji / Swiss): solid surfaces, hairline strokes, small radii, everything on the grid.
+     The gaze glow is the only colour that carries no meaning: it just shows where you are looking. */
+  --hair: rgba(20, 20, 20, .14);         /* 1px hairline */
+  --edge: rgba(20, 20, 20, .32);         /* 1px target edge (3:1 against paper) */
+  --fill: rgba(20, 20, 20, .055);        /* quiet fill: secondary buttons, tabs */
+  --lift: 0 1px 2px rgba(20, 20, 20, .05);
   --gaze-a: rgba(246, 168, 206, .62); --gaze-b: rgba(188, 166, 242, .5);
-  --radius: 28px;
-  --gap: 24px;
+  --radius: 16px;
+  --gap: 16px;
   --head: 88px;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -53,7 +54,7 @@ button { font: inherit; }
 
 /* ---------- the grid (placement is inline, from Grid.jsx areaOf) ---------- */
 .grid { display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); gap: var(--gap); min-height: 0; }
-.grid.g3 { --gap: 18px; --radius: 22px; }
+.grid.g3 { --gap: 12px; --radius: 14px; }
 .panel { min-width: 0; min-height: 0; }
 .panel.loading { border-radius: var(--radius); background: var(--rule); opacity: .5; display: flex; align-items: flex-end; padding: 32px 40px; font-size: 26px; color: var(--ink-2); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; } }
@@ -62,13 +63,13 @@ button { font: inherit; }
 .target {
   position: relative; overflow: hidden; cursor: pointer; user-select: none;
   border: 0; border-radius: var(--radius); background: var(--paper-2); color: var(--ink);
-  box-shadow: inset 0 0 0 2px var(--rule-strong), var(--lift);
+  box-shadow: inset 0 0 0 1px var(--edge), var(--lift);
   transition: background .15s, box-shadow .15s;
 }
-.target[data-on] { box-shadow: inset 0 0 0 6px currentColor; }
+.target[data-on], .target[data-look] { box-shadow: inset 0 0 0 2px var(--ink); }
 /* Looked at: registration corner marks, like a viewfinder on a notebook page. */
 .target::before {
-  content: ""; position: absolute; inset: 14px; pointer-events: none; opacity: 0; transform: scale(1.04);
+  content: none; position: absolute; inset: 14px; pointer-events: none; opacity: 0; transform: scale(1.04);
   transition: opacity .18s, transform .35s var(--spring, ease-out);
   --c: currentColor; --l: 34px; --w: 4px;
   background:
@@ -81,16 +82,15 @@ button { font: inherit; }
 .target[data-look]::before { opacity: 1; transform: none; }
 /* Long-blink / dwell progress: a ruler that fills along the bottom edge. */
 .target .fill {
-  position: absolute; left: 0; bottom: 0; height: 18px; width: calc(var(--p, 0) * 100%); pointer-events: none;
-  background: linear-gradient(currentColor 0 0) bottom / 100% 6px no-repeat,
-              repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 14px) bottom / 100% 18px no-repeat;
+  position: absolute; left: 0; bottom: 0; height: 5px; width: calc(var(--p, 0) * 100%); pointer-events: none;
+  background: currentColor;
 }
-.target.chosen { box-shadow: inset 0 0 0 18px currentColor; }
+.target.chosen { box-shadow: inset 0 0 0 3px currentColor; }
 .target svg { width: 1em; height: 1em; flex: none; }
 .lbl { display: flex; align-items: center; justify-content: center; gap: 20px; height: 100%; }
 
 .go { background: var(--ink); color: var(--paper); box-shadow: none; }
-.go[data-on] { box-shadow: 0 0 0 6px var(--paper), 0 0 0 12px var(--ink); }
+.go[data-on], .go[data-look] { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
 
 .back { font-size: 44px; font-weight: 500; letter-spacing: -0.03em; }
 .back .lbl { justify-content: flex-start; padding-left: 48px; }
@@ -113,7 +113,7 @@ button { font: inherit; }
 .fam.q1 { background: radial-gradient(130% 130% at 0% 100%, var(--l), var(--c) 70%); align-items: flex-start; justify-content: flex-end; text-align: right; }
 .fam.q2 { background: radial-gradient(130% 130% at 100% 0%, var(--l), var(--c) 70%); align-items: flex-end; justify-content: flex-start; }
 .fam.q3 { background: radial-gradient(130% 130% at 0% 0%, var(--l), var(--c) 70%); align-items: flex-end; justify-content: flex-end; text-align: right; }
-.fam[data-on] { box-shadow: inset 0 0 0 6px var(--ink); }
+.fam[data-on] { box-shadow: inset 0 0 0 2px var(--ink); }
 .fam.current { box-shadow: inset 0 0 0 3px var(--ink); }
 .fam-words { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(8px, 1.4vh, 16px); }
 .fam-words li { display: flex; align-items: center; gap: 18px; font-size: clamp(30px, 3.3vw, 52px); font-weight: 500; letter-spacing: -0.035em; line-height: 1.05; }
@@ -298,16 +298,15 @@ mark { padding: 0 .18em .04em; border-radius: 10px; font-weight: 500; }
 
 /* ---------- the •• command tab: this target also has a double-blink command ---------- */
 .cmd {
-  /* A strip of washi tape stuck to the card: slightly turned, faintly striped. */
-  position: absolute; left: 50%; bottom: 18px; translate: -50% 0; rotate: -1.2deg;
-  display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; border-radius: 3px;
-  background: repeating-linear-gradient(-45deg, rgba(20, 20, 20, .045) 0 6px, transparent 6px 12px), var(--paper-2);
-  color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink), 0 2px 6px rgba(20, 20, 20, .12);
+  /* A quiet utility button, like a menu item: no border, soft fill, ink when the target is looked at. */
+  position: absolute; left: 50%; bottom: 16px; translate: -50% 0;
+  display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 9px;
+  background: var(--fill); color: var(--ink); box-shadow: none;
   font-size: 19px; font-weight: 500; white-space: nowrap; transition: background .2s, color .2s;
 }
 .cmd svg { width: 18px; height: 18px; }
 .cmd-dots { display: inline-flex; gap: 4px; }
-.cmd-dots i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.cmd-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .target[data-look] .cmd { background: var(--ink); color: var(--paper); }
 .target.commanded { animation: press .45s var(--spring); }
 .target.commanded .cmd { animation: pop .45s var(--spring); }
