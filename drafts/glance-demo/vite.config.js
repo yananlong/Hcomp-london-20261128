@@ -10,6 +10,8 @@ export default defineConfig({
   publicDir: path.resolve(import.meta.dirname, "../gaze-demo/public"),
   server: {
     port: 5200,
+    // Voice (Voxtral TTS/STT) goes through the local key-holding server: node drafts/chrome-extension/server/index.mjs
+    proxy: { "/api": "http://127.0.0.1:8787" },
     // react-gaze-tracker is a symlinked package outside this folder.
     fs: { allow: [path.resolve(import.meta.dirname, "../..")] },
   },

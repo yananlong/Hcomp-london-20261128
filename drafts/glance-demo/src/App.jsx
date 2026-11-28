@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useGaze } from "react-gaze-tracker";
 import { FAMILIES, TOPICS, compose } from "./content.js";
 import { Target, useDwellEngine } from "./dwell.jsx";
+import { initialLang, saveLang } from "./i18n.js";
 import { Calibration, DistanceMeter, CAL_PREVIEW } from "./Calibration.jsx";
 
 // ?cal=intro|route|result renders a calibration screen with stand-in data (no camera needed).
@@ -37,10 +38,17 @@ export default function App() {
   const setMode = (m) => { modeRef.current = m; setModeState(m); };
 
   const selectRef = useRef(() => {});
+  const calBlinkRef = useRef(null); // set by the calibration result screen: a long blink finishes it
+  const [lang, setLangState] = useState(initialLang);
+  const setLang = (l) => { setLangState(l); saveLang(l); };
   const gaze = useGaze({
     onGaze: (p) => { gazeRef.current = { x: p.x, y: p.y, t: performance.now() }; },
-    onSelect: (q) => { if (modeRef.current === "eyes") selectRef.current(q); },
-    longBlinkMs: 800,
+    onSelect: (q) => {
+      if (calBlinkRef.current) calBlinkRef.current(q);
+      else if (modeRef.current === "eyes") selectRef.current(q);
+    },
+    longBlinkMs: 400, // long enough that a natural blink never selects
+    sound: false,     // the dwell engine plays the tile's note itself (dwell and blink both end in fire())
   });
   useEffect(() => { quadRef.current = gaze.quadrant; }, [gaze.quadrant]);
   useEffect(() => { blinkRef.current = { q: gaze.quadrant, p: gaze.blinkProgress }; }, [gaze.quadrant, gaze.blinkProgress]);
@@ -239,8 +247,8 @@ export default function App() {
 
       <div ref={engine.lightRef} className="light" aria-hidden="true" />
 
-      {calPreview && <Calibration gaze={PREVIEW_GAZE} active preview={calPreview} onDone={() => {}} />}
-      <Calibration gaze={gaze} active={cal}
+      {calPreview && <Calibration gaze={PREVIEW_GAZE} active preview={calPreview} lang={lang} onDone={() => {}} />}
+      <Calibration gaze={gaze} active={cal} lang={lang} setLang={setLang} blinkRef={calBlinkRef}
         onDone={(r) => {
           setCal(false);
           if (r) { setCalResult(r); setMode("eyes"); if (screen === "start") setScreen("family"); }

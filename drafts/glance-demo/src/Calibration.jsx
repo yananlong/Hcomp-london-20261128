@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CALIBRATION_PLAN, DISTANCE_TOLERANCE } from "react-gaze-tracker";
+import { LANGS, saysDone } from "./i18n.js";
+import { speak, stopSpeaking, listen } from "./voice.js";
 
 // Same journey and timings as react-gaze-tracker's GazeCalibration, drawn in Glance's paper + ink language.
 // The fitting logic is untouched: this component only renders what gaze.calibrate(show) asks for.
@@ -57,14 +59,18 @@ function Route({ step, drawing }) {
   );
 }
 
-const caption = (phase, kind) => {
-  if (phase.startsWith("validate")) return "Quick check: look at the ring";
-  if (phase === "fitting") return "Fitting…";
-  if (phase === "travel") return "Keep following the dot";
-  if (phase === "trace") return "Follow the dot along the line";
-  if (phase === "capture") return "Hold your gaze on it";
-  return kind === "path" ? "Get ready to follow the dot" : "Look at the dot";
+const caption = (T, phase, kind) => {
+  if (phase.startsWith("validate")) return T.c.check;
+  if (phase === "fitting") return T.c.fit;
+  if (phase === "travel") return T.c.travel;
+  if (phase === "trace") return T.c.trace;
+  if (phase === "capture") return T.c.capture;
+  return kind === "path" ? T.c.pathReady : T.c.pointReady;
 };
+
+const store = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === "1"; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* ignore */ } };
+const SIDE = 0.35; // "looking left / right" = gaze in the outer 35% of the screen width
 
 /** Stand-in states for ?cal=intro|route|result, so the calibration screens can be reviewed without a camera. */
 export const CAL_PREVIEW = {
@@ -84,7 +90,11 @@ export const CAL_PREVIEW = {
   },
 };
 
-export function Calibration({ gaze, active, onDone, preview }) {
+export function Calibration({ gaze, active, onDone, preview, lang = "en", setLang, blinkRef }) {
+  const T = LANGS[lang];
+  const [voiceOn, setVoiceOn] = useState(() => store("glance-voice", true));
+  const [blinkOn, setBlinkOn] = useState(() => store("glance-blinkfinish", true));
+  const [heard, setHeard] = useState("");
   const [step, setStep] = useState(preview?.step ?? "intro");
   const [target, setTarget] = useState(preview?.target ?? { t: null, phase: "settle", info: undefined });
   const [result, setResult] = useState(preview?.result ?? null);
@@ -94,10 +104,41 @@ export function Calibration({ gaze, active, onDone, preview }) {
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   useEffect(() => { if (active && !preview) { setStep("intro"); setResult(null); setErr(""); } }, [active, preview]);
 
+  const gazeNow = useRef(gaze); gazeNow.current = gaze;
+  const finish = useRef(() => {}); finish.current = () => onDone?.(result);
+
+  // Result screen: finish by saying "done" (Voxtral STT) or by looking left/right and blinking.
+  const onResult = step === "result" && !!result && !preview;
+  useEffect(() => {
+    if (!onResult) return;
+    let ear = null, dead = false;
+    if (voiceOn) {
+      speak(T.speakResult, lang);
+      // Wait for the prompt to be spoken before listening, so it doesn't hear itself.
+      const t = setTimeout(async () => {
+        try {
+          ear = await listen({ lang: T.stt, onText: (txt) => { setHeard(txt); if (saysDone(txt, lang)) { finish.current(); return true; } return false; } });
+          if (dead) ear.stop();
+        } catch { /* microphone denied or no server: the blink and the buttons still work */ }
+      }, 5500);
+      var cancel = () => clearTimeout(t);
+    }
+    return () => { dead = true; cancel?.(); ear?.stop(); stopSpeaking(); };
+  }, [onResult, voiceOn, lang]);
+
+  useEffect(() => {
+    if (!blinkRef) return;
+    blinkRef.current = onResult && blinkOn ? () => {
+      const g = gazeNow.current.gaze;
+      if (g && (g.x < SIDE || g.x > 1 - SIDE)) finish.current();
+    } : null;
+    return () => { blinkRef.current = null; };
+  }, [onResult, blinkOn]);
+
   const run = async () => {
     setErr("");
     setStep("running");
-    if (!(await gaze.waitForFace())) { setErr("Can't see your face. Check the camera and the light."); setStep("intro"); return; }
+    if (!(await gaze.waitForFace())) { setErr(T.noCam); setStep("intro"); return; }
     try {
       const r = await gaze.calibrate((t, phase, info) => { if (!live.current) return; setTarget({ t, phase, info }); setN((x) => x + 1); });
       if (!live.current) return;
@@ -109,22 +150,33 @@ export function Calibration({ gaze, active, onDone, preview }) {
 
   if (step === "intro") {
     const dist = gaze.face.distance;
-    const distOk = dist > 35 && dist < 90;
+    const distOk = dist > 80 && dist < 125; // about 1 m works best
     return (
-      <div className="cal" role="dialog" aria-label="Calibrate eye tracking">
+      <div className="cal" role="dialog" aria-label={T.title}>
         <div className="cal-intro">
-          <h1>Calibrate</h1>
-          <p>Follow the dot with your eyes. About 40 seconds.</p>
+          {setLang && (
+            <div className="cal-langs" role="group" aria-label="Language">
+              {Object.entries(LANGS).map(([k, l]) => (
+                <button key={k} className={k === lang ? "on" : ""} onClick={() => setLang(k)}>{l.name}</button>
+              ))}
+            </div>
+          )}
+          <h1>{T.title}</h1>
+          <p>{T.intro}</p>
           <ul className="cal-checks">
-            <li className={gaze.face.found ? "ok" : ""}>{gaze.face.found ? "Face found" : "Looking for your face"}</li>
+            <li className={gaze.face.found ? "ok" : ""}>{gaze.face.found ? T.face : T.noFace}</li>
             <li className={dist && distOk ? "ok" : ""}>
-              {!dist ? "Distance" : distOk ? `${Math.round(dist)} cm away` : dist <= 35 ? "Move back a little" : "Move a little closer"}
+              {!dist ? `${T.distance}: ~100 cm` : distOk ? T.cm(Math.round(dist)) : dist <= 80 ? T.back : T.closer}
             </li>
           </ul>
+          <div className="cal-opts">
+            <label><input type="checkbox" checked={voiceOn} onChange={(e) => { setVoiceOn(e.target.checked); save("glance-voice", e.target.checked); }} />{T.optVoice}</label>
+            <label><input type="checkbox" checked={blinkOn} onChange={(e) => { setBlinkOn(e.target.checked); save("glance-blinkfinish", e.target.checked); }} />{T.optBlink}</label>
+          </div>
           {err && <p className="cal-err">{err}</p>}
           <div className="cal-actions">
-            <button className="target go" onClick={run}>Start</button>
-            <button className="target" onClick={() => onDone?.(null)}>Cancel</button>
+            <button className="target go" onClick={run}>{T.start}</button>
+            <button className="target" onClick={() => onDone?.(null)}>{T.cancel}</button>
           </div>
         </div>
       </div>
@@ -132,10 +184,11 @@ export function Calibration({ gaze, active, onDone, preview }) {
   }
 
   if (step === "result" && result) {
-    const title = { good: "Good", ok: "Okay", poor: "Try again" }[result.quality];
+    const title = T[result.quality];
+    const g = gaze.gaze, side = g && (g.x < SIDE ? "left" : g.x > 1 - SIDE ? "right" : null);
     const live = gaze.gaze;
     return (
-      <div className="cal" role="dialog" aria-label="Calibration result">
+      <div className="cal" role="dialog" aria-label={T.done}>
         <div className="cal-map" aria-hidden="true">
           <svg>
             <line x1="50%" y1="0" x2="50%" y2="100%" className="mid" />
@@ -155,10 +208,18 @@ export function Calibration({ gaze, active, onDone, preview }) {
         </div>
         <div className="cal-result">
           <h1>{title}</h1>
-          <p>Right quadrant {result.hits} of {result.total}</p>
+          <p>{T.right(result.hits, result.total)}</p>
+          {(voiceOn || blinkOn) && !preview && (
+            <p className="cal-hint">
+              <span>{blinkOn ? "◀" : ""}</span>
+              <span>{voiceOn && blinkOn ? T.hint : voiceOn ? T.hint.split(",")[0] : T.optBlink}{heard && voiceOn ? ` · “${heard.trim()}”` : ""}</span>
+              <span>{blinkOn ? "▶" : ""}</span>
+            </p>
+          )}
+          {blinkOn && !preview && <div className={`cal-blink ${side ? "on" : ""}`}><i style={{ width: `${side ? gaze.blinkProgress * 100 : 0}%` }} /></div>}
           <div className="cal-actions">
-            <button className="target go" onClick={() => onDone?.(result)}>{result.quality === "poor" ? "Use anyway" : "Done"}</button>
-            <button className="target" onClick={run}>Again</button>
+            <button className="target go" onClick={() => onDone?.(result)}>{result.quality === "poor" ? T.useAnyway : T.done}</button>
+            <button className="target" onClick={run}>{T.again}</button>
           </div>
         </div>
       </div>
@@ -170,16 +231,16 @@ export function Calibration({ gaze, active, onDone, preview }) {
   const cur = info ? CALIBRATION_PLAN[Math.min(info.step, CALIBRATION_PLAN.length - 1)] : null;
   const progress = !info ? 0 : validating || phase === "fitting" ? 1 : (info.step + (phase === "trace" || phase === "capture" ? 0.5 : 0)) / info.steps;
   return (
-    <div className="cal" role="dialog" aria-label="Calibration in progress">
+    <div className="cal" role="dialog" aria-label={T.title}>
       {!validating && phase !== "fitting" && <Route step={info?.step ?? 0} drawing={phase === "trace"} />}
       {!validating && phase !== "fitting" && CALIBRATION_PLAN.map((s, i) => s.kind === "point" && (
         <div key={i} className={`cal-stop ${info && i < info.step ? "done" : ""}`} style={{ left: pct(s.at.x), top: pct(s.at.y) }} />
       ))}
       {t ? (
         <Dot key={n} t={t} to={phase === "trace" || phase === "travel" ? info?.to : undefined} ms={info?.ms} phase={phase} />
-      ) : <div className="cal-fitting">Fitting…</div>}
+      ) : <div className="cal-fitting">{T.c.fit}</div>}
       <div className="cal-caption">
-        <div aria-live="polite">{caption(phase, cur?.kind ?? null)}</div>
+        <div aria-live="polite">{caption(T, phase, cur?.kind ?? null)}</div>
         <div className="cal-progress"><i style={{ width: `${Math.round(progress * 100)}%` }} /></div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { playCellTone, cellNote } from "./sound";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GazeEngine, type StepOut, type TargetFn } from "./engine";
 import { convertVideoFrameToImageData } from "./vendor/webeyetrack/utils/misc";
@@ -9,6 +10,7 @@ import {
 
 export type { StepOut } from "./engine";
 export { OneEuro2D } from "./filter";
+export { playCellTone, cellFrequency, cellNote } from "./sound";
 export { CALIBRATION_PLAN, CALIBRATION_POINTS, VALIDATION_POINTS, cellOf, axisEdges, cellCentres, quadrantOf, scoreValidation } from "./calibration";
 export type { CalibrationQuality, GazePoint, PlanStep, PointResult, Quadrant, GridSize } from "./calibration";
 
@@ -40,7 +42,9 @@ export interface DistanceInfo {
   /** cm / ref. 1 = exactly where you calibrated. */
   ratio: number;
 }
-/** Allowed deviation from the calibration distance (±). Before calibration, ±25% of 60 cm. */
+/** Distance (cm) the tracker works best at, and what we compare against before you have calibrated. */
+export const DEFAULT_DISTANCE_CM = 100;
+/** Allowed deviation from the calibration distance (±). Before calibration, ±25% of 100 cm. */
 export const DISTANCE_TOLERANCE = 0.15;
 export type CalibrationPhase = "settle" | "capture" | "trace" | "travel" | "validate-settle" | "validate-capture" | "fitting";
 /** Extra detail for the calibration UI: which step of the journey, and where the dot is heading. */
@@ -64,10 +68,12 @@ export interface UseGazeOptions {
   modelBaseUrl?: string;
   /** Treat each click as "I am looking here" and refine the fit (drift correction). Default false. */
   clickRefine?: boolean;
-  /** Eyes closed this long (ms) counts as a select. Natural blinks are < 400 ms. Default 500. */
+  /** Eyes closed this long (ms) counts as a select. Long enough that a natural blink never fires it. Default 400. */
   longBlinkMs?: number;
   /** Initial screen grid: 2 (four quadrants, default) or 3 (nine cells). Switch later with `setGrid`. */
   grid?: GridSize;
+  /** Play a short sine tone (C major scale, top-left = C) when a long blink selects a cell. Default true. */
+  sound?: boolean;
   /** Fired on a long blink with the quadrant you were looking at just before closing your eyes. */
   onSelect?: (q: Quadrant) => void;
 }
@@ -138,7 +144,8 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const calibratedRef = useRef(false);
   const fitting = useRef(false);
   const onSelect = useRef(opts.onSelect); onSelect.current = opts.onSelect;
-  const longBlinkMs = useRef(opts.longBlinkMs ?? 500); longBlinkMs.current = opts.longBlinkMs ?? 500;
+  const soundOn = useRef(true); soundOn.current = opts.sound ?? true;
+  const longBlinkMs = useRef(opts.longBlinkMs ?? 400); longBlinkMs.current = opts.longBlinkMs ?? 400;
   const [grid, setGridState] = useState<GridSize>(opts.grid ?? 2);
   const gridRef = useRef<GridSize>(grid);
   const quadRef = useRef<Quadrant | null>(null);
@@ -151,7 +158,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const [quadrant, setQuadrant] = useState<Quadrant | null>(null);
   const [blinkProgress, setBlinkProgress] = useState(0);
   const [selected, setSelected] = useState<{ quadrant: Quadrant; at: number } | null>(null);
-  const [distance, setDistance] = useState<DistanceInfo>({ status: "no-face", cm: 0, ref: 60, ratio: 0 });
+  const [distance, setDistance] = useState<DistanceInfo>({ status: "no-face", cm: 0, ref: DEFAULT_DISTANCE_CM, ratio: 0 });
   const [status, setStatus] = useState<GazeStatus>("idle");
   const [progress, setProgress] = useState("");
   const [error, setError] = useState<Error | null>(null);
@@ -169,13 +176,13 @@ export function useGaze(opts: UseGazeOptions = {}) {
     const now = performance.now();
     if (r.face && r.distance > 0) {
       distEma.current = distEma.current ? distEma.current * 0.85 + r.distance * 0.15 : r.distance;
-      const ref = calDist.current ?? 60, tol = calDist.current ? DISTANCE_TOLERANCE : 0.25;
+      const ref = calDist.current ?? DEFAULT_DISTANCE_CM, tol = calDist.current ? DISTANCE_TOLERANCE : 0.25;
       const ratio = distEma.current / ref;
       const st: DistanceStatus = ratio < 1 - tol ? "too-close" : ratio > 1 + tol ? "too-far" : "in-range";
       setDistance((p) => (p.status === st && Math.abs(p.ratio - ratio) < 0.01 ? p : { status: st, cm: distEma.current, ref, ratio }));
     } else {
       distEma.current = 0;
-      setDistance((p) => (p.status === "no-face" ? p : { status: "no-face", cm: 0, ref: calDist.current ?? 60, ratio: 0 }));
+      setDistance((p) => (p.status === "no-face" ? p : { status: "no-face", cm: 0, ref: calDist.current ?? DEFAULT_DISTANCE_CM, ratio: 0 }));
     }
 
     // Long blink = select. Only counts when the face is visible and eyes are closed (not a lost face).
@@ -193,6 +200,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
         if (p >= 1 && !bl.fired && bl.quad !== null) {
           bl.fired = true;
           setSelected({ quadrant: bl.quad, at: Date.now() });
+          if (soundOn.current) playCellTone(bl.quad);
           onSelect.current?.(bl.quad);
         }
       } else if (blink.current) {
@@ -380,7 +388,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
     stopInternal();
     setStatus("idle"); setGaze(null); setCalibrated(false); calibratedRef.current = false; raw.current = null;
     setQuadrant(null); quadRef.current = null; blink.current = null; setBlinkProgress(0); setSelected(null);
-    calDist.current = null; distEma.current = 0; setDistance({ status: "no-face", cm: 0, ref: 60, ratio: 0 });
+    calDist.current = null; distEma.current = 0; setDistance({ status: "no-face", cm: 0, ref: DEFAULT_DISTANCE_CM, ratio: 0 });
     setFace({ found: false, distance: 0 });
   }, []);
   useEffect(() => stop, [stop]);
@@ -549,7 +557,7 @@ export function GazeCalibration({
   if (step === "intro") {
     const tips = [
       [gaze.face.found, gaze.face.found ? "Face detected" : "No face detected — look at the camera"],
-      [dist > 35 && dist < 90, dist ? `Distance about ${Math.round(dist)} cm ${dist < 35 ? "— move back a little" : dist > 90 ? "— move closer" : "(good)"}` : "Distance: waiting for face"],
+      [dist > 80 && dist < 125, dist ? `Distance about ${Math.round(dist)} cm ${dist <= 80 ? "— move back, about 1 m is best" : dist >= 125 ? "— move a little closer" : "(good, about 1 m)"}` : "Distance: waiting for face (sit about 1 m away)"],
     ] as const;
     return (
       <div style={overlay} role="dialog" aria-label="Eye tracking calibration">
@@ -676,26 +684,54 @@ export function DistanceTuner({ gaze }: { gaze: Pick<ReturnType<typeof useGaze>,
   );
 }
 
+// Kahoot-style tiles: flat saturated colour, a shape, a chunky "button" edge. Colours cycle red, blue, yellow, green.
+const TILES = [
+  { bg: "#E21B3C", edge: "#A5122B", shape: "M50 14 L88 80 H12 Z" },                       // triangle
+  { bg: "#1368CE", edge: "#0C4A96", shape: "M50 10 L90 50 L50 90 L10 50 Z" },            // diamond
+  { bg: "#D89E00", edge: "#9F7300", shape: "M50 14 A36 36 0 1 1 49.9 14 Z" },            // circle
+  { bg: "#26890C", edge: "#1A6008", shape: "M18 18 H82 V82 H18 Z" },                     // square
+];
+
 /**
- * Highlights the quadrant you are looking at. Closing your eyes for `longBlinkMs` fills it and
- * selects it (a green flash). Non-interactive overlay (pointer-events: none).
+ * Shows the screen grid as Kahoot-style tiles (when `tiles`) or just highlights the cell you are looking
+ * at. Closing your eyes for `longBlinkMs` fills it and selects it (and plays the cell's note). Non-interactive
+ * overlay (pointer-events: none).
  */
 export function GazeQuadrants({
-  gaze, labels, enabled = true,
-}: { gaze: Pick<ReturnType<typeof useGaze>, "quadrant" | "blinkProgress" | "selected" | "calibrated"> & { grid?: GridSize }; labels?: string[]; enabled?: boolean }) {
+  gaze, labels, enabled = true, tiles = false,
+}: { gaze: Pick<ReturnType<typeof useGaze>, "quadrant" | "blinkProgress" | "selected" | "calibrated"> & { grid?: GridSize }; labels?: string[]; enabled?: boolean; tiles?: boolean }) {
   if (!enabled || !gaze.calibrated) return null;
   const n: GridSize = gaze.grid ?? 2;
   const cells = Array.from({ length: n * n }, (_, i) => i);
   const ex = axisEdges(n, "x"), ey = axisEdges(n, "y");
   const text = (q: number) => labels?.[q] ?? cellName(q, n).replace(/^./, (c) => c.toUpperCase()).replace("-", " ");
   return (
-    <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 2147483000, pointerEvents: "none" }}>
+    <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 2147483000, pointerEvents: "none", padding: tiles ? 10 : 0, boxSizing: "border-box" }}>
+      <div style={{ position: "relative", width: "100%", height: "100%" }}>
       {cells.map((q) => {
         const active = gaze.quadrant === q;
         const sel = gaze.selected?.quadrant === q ? gaze.selected.at : 0;
+        const k = TILES[q % 4];
+        const box = { position: "absolute", left: `${ex[q % n] * 100}%`, width: `${(ex[q % n + 1] - ex[q % n]) * 100}%`, top: `${ey[Math.floor(q / n)] * 100}%`, height: `${(ey[Math.floor(q / n) + 1] - ey[Math.floor(q / n)]) * 100}%`, boxSizing: "border-box" } as const;
+        if (tiles) return (
+          <div key={q} style={{ ...box, padding: 6 }}>
+            <div style={{
+              position: "relative", overflow: "hidden", width: "100%", height: "100%", borderRadius: 14, background: k.bg, color: "#fff",
+              boxShadow: active ? `0 3px 0 ${k.edge}, 0 0 0 5px #fff, 0 0 0 9px #111` : `0 9px 0 ${k.edge}`,
+              transform: active ? "translateY(6px) scale(1.01)" : "none", opacity: active || gaze.quadrant === null ? 1 : 0.78,
+              transition: "transform .12s, box-shadow .12s, opacity .12s", display: "flex", alignItems: "center", justifyContent: "center",
+            }}>
+              <svg viewBox="0 0 100 100" style={{ position: "absolute", left: 14, top: 12, width: n === 3 ? 44 : 64, height: n === 3 ? 44 : 64, opacity: 0.92 }}><path d={k.shape} fill="#fff" /></svg>
+              <span style={{ font: `700 ${n === 3 ? 30 : 44}px system-ui, sans-serif`, textShadow: "0 2px 0 rgba(0,0,0,.25)" }}>{text(q)}</span>
+              <span style={{ position: "absolute", right: 14, bottom: 8, font: "600 18px system-ui, sans-serif", opacity: 0.8 }}>{cellNote(q)}</span>
+              {active && gaze.blinkProgress > 0 && <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${gaze.blinkProgress * 100}%`, background: "rgba(255,255,255,.4)" }} />}
+              {sel > 0 && <div key={sel} style={{ position: "absolute", inset: 0, background: "#fff", animation: "gazeSelect .6s ease-out forwards" }} />}
+            </div>
+          </div>
+        );
         return (
           <div key={q} style={{
-            position: "absolute", left: `${ex[q % n] * 100}%`, width: `${(ex[q % n + 1] - ex[q % n]) * 100}%`, top: `${ey[Math.floor(q / n)] * 100}%`, height: `${(ey[Math.floor(q / n) + 1] - ey[Math.floor(q / n)]) * 100}%`, boxSizing: "border-box",
+            ...box,
             background: active ? "rgba(37,99,235,.16)" : "transparent",
             border: active ? "4px solid rgba(37,99,235,.9)" : "4px solid transparent",
             transition: "background .12s, border-color .12s", display: "flex", alignItems: "center", justifyContent: "center",
@@ -709,6 +745,7 @@ export function GazeQuadrants({
           </div>
         );
       })}
+      </div>
       <style>{"@keyframes gazeSelect{from{opacity:1}to{opacity:0}}"}</style>
     </div>
   );

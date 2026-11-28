@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { playCellTone } from "react-gaze-tracker";
 
 /**
  * A large selectable region, placed in one screen quadrant (`q`: 0 TL, 1 TR, 2 BL, 3 BR; a
@@ -12,12 +13,15 @@ export function Target({ q, dwell = 1200, onSelect, className = "", children, ..
   cfg.current = { dwell, onSelect };
   useEffect(() => { if (ref.current) ref.current.__glance = cfg; });
   return (
-    <div ref={ref} data-target="" data-q={q} className={`target ${className}`} onClick={() => cfg.current.onSelect?.()} {...rest}>
+    <div ref={ref} data-target="" data-q={q} className={`target ${className}`} onClick={() => { playTone(ref.current); cfg.current.onSelect?.(); }} {...rest}>
       {children}
       <span className="fill" aria-hidden="true" />
     </div>
   );
 }
+
+// Each tile sounds its note (C major, top-left = C) when chosen. A tile that spans several quadrants uses the first.
+const playTone = (el) => { const q = Number(String(el?.dataset.q ?? "").split(" ")[0]); if (Number.isFinite(q)) playCellTone(q); };
 
 const GRACE_MS = 250;      // brief exits (jitter) don't reset progress
 const REFRACTORY_MS = 600; // pause after any selection
@@ -50,6 +54,7 @@ export function useDwellEngine(src) {
       if (blinkEl) { setP(blinkEl, 0); blinkEl = null; }
       blockUntil = now + REFRACTORY_MS;
       rearmFrom = pt ? { x: pt.x, y: pt.y } : null;
+      playTone(el);
       el.classList.add("chosen");
       setTimeout(() => el.classList.remove("chosen"), 450);
       el.__glance?.current?.onSelect?.();

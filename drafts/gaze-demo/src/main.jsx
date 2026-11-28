@@ -25,7 +25,7 @@ function App() {
       <p>Look at a cell, then <b>close your eyes for about a second</b> to select it.</p>
       {gaze.calibrated && <p>Looking at: <b>{gaze.quadrant === null ? "–" : cellName(gaze.quadrant, gaze.grid)}</b></p>}
       {log.length > 0 && <><b>Selected:</b><ol>{log.map((l, i) => <li key={i}>{l}</li>)}</ol></>}
-      <GazeQuadrants gaze={gaze} />
+      <GazeQuadrants tiles gaze={gaze} />
       <GazeCalibration gaze={gaze} active={cal} onDone={(r) => { setCal(false); if (r) setResult(r); }} />
       {gaze.status !== "idle" && gaze.status !== "error" && <DistanceTuner gaze={gaze} />}
     </div>
