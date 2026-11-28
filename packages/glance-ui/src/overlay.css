@@ -3,7 +3,7 @@
   position: fixed; inset: 0; z-index: 2147483000; box-sizing: border-box;
   display: grid; grid-template-rows: 64px 1fr; gap: 12px; padding: 12px;
   font-family: "Inclusive Sans", system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased;
-  --gap: 12px; --radius: 22px;
+  --gap: 12px; --radius: 18px;
   --frost: rgba(248, 246, 241, .8);
 }
 .glance-overlay.is-hidden { display: block; pointer-events: none; }
@@ -37,8 +37,9 @@
 .ov-tile.up { --tile: var(--pos); --tile-strong: var(--pos-strong); }
 .ov-tile.level { --tile: var(--neu); --tile-strong: var(--neu-strong); }
 .ov-tile.down { --tile: var(--neg); --tile-strong: var(--neg-strong); }
-.ov-tile { background: color-mix(in srgb, var(--tile, var(--paper-2)) 86%, transparent); box-shadow: inset 0 0 0 2px rgba(20, 20, 20, .22); }
-.ov-tile[data-look] { background: var(--tile-strong, var(--paper-2)); box-shadow: inset 0 0 0 4px var(--ink); }
+/* Coloured paper cards: a wash of the row colour, lifted off the page. Looked at = solid colour + corner marks. */
+.ov-tile { background: color-mix(in srgb, var(--tile, var(--paper-2)) 88%, transparent); box-shadow: inset 0 0 0 2px rgba(20, 20, 20, .2), var(--lift); }
+.ov-tile[data-look] { background: var(--tile-strong, var(--paper-2)); box-shadow: inset 0 0 0 2px var(--ink), var(--lift); }
 .ov-label { display: flex; align-items: center; gap: 14px; text-align: center; font-size: clamp(30px, 3.2vw, 50px); font-weight: 500; letter-spacing: -0.035em; line-height: 1.05; }
 .ov-mark { width: .7em; height: .7em; flex: none; }
 

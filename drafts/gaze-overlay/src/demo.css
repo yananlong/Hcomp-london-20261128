@@ -1,22 +1,22 @@
 /* Demo shell only: the stand-in booking page behind the overlay, and the operator panel. */
 html, body, #root { height: 100%; margin: 0; }
-body { overflow: hidden; background: #f3f4f7; font-family: "Inclusive Sans", system-ui, sans-serif; color: #141414; -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; background: #F2EFE8; font-family: "Inclusive Sans", system-ui, sans-serif; color: #141414; -webkit-font-smoothing: antialiased; }
 
 .page { position: fixed; inset: 0; font-size: 1.3vw; }
 .page *, .panel * { box-sizing: border-box; }
-.page-bar { height: 4.6vw; background: #1d3a8a; color: #fff; display: flex; align-items: center; gap: 2.6vw; padding: 0 3vw; }
+.page-bar { height: 4.6vw; background: #F8F6F1; color: #141414; border-bottom: 1px solid rgba(20,20,20,.14); display: flex; align-items: center; gap: 2.6vw; padding: 0 3vw; }
 .page-bar b { font-size: 1.7vw; font-weight: 700; margin-right: auto; }
 .page-main { display: grid; grid-template-columns: 1.55fr 1fr; gap: 2.4vw; padding: 3vw 9vw; align-items: start; }
-.page-card { background: #fff; border: 1px solid #d9dce3; border-radius: 1vw; padding: 2.2vw; }
+.page-card { background: #F8F6F1; border: 1px solid rgba(20,20,20,.14); border-radius: 1vw; padding: 2.2vw; }
 .page-card h3 { margin: 0 0 1.4vw; font-size: 2vw; font-weight: 700; }
 .page-field { margin-bottom: 1.3vw; }
 .page-field span { display: block; font-weight: 600; margin-bottom: .4vw; }
-.page-field i { display: block; height: 3.4vw; border: 2px solid #b9bfcc; border-radius: .6vw; padding: .9vw 1vw; font-style: normal; color: #6b7183; }
+.page-field i { display: block; height: 3.4vw; border: 2px solid rgba(20,20,20,.28); border-radius: .6vw; padding: .9vw 1vw; font-style: normal; color: #3F3C38; }
 .page-field i.err { border-color: #c0352b; }
 .page-field em { display: block; font-style: normal; color: #c0352b; margin-top: .3vw; font-size: 1.1vw; }
-.page-cta { display: inline-block; background: #1d3a8a; color: #fff; font-weight: 600; border-radius: .6vw; padding: .9vw 2vw; }
+.page-cta { display: inline-block; background: #141414; color: #F2EFE8; font-weight: 600; border-radius: .6vw; padding: .9vw 2vw; }
 .page-sum p { margin: 0 0 .8vw; display: flex; justify-content: space-between; gap: 1vw; }
-.page-sum p span { color: #5b6172; }
+.page-sum p span { color: #3F3C38; }
 
 /* Operator panel (key D). Sits above the overlay; it is for the person helping, not a gaze target. */
 .panel {
