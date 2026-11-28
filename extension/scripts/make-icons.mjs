@@ -1,7 +1,18 @@
-// Draws the toolbar icon (a glassy eye on a violet-to-teal tile) as PNGs without image libraries.
+// Draws the Glance mark: a paper squircle with a thin ink eye.
+// One geometry feeds both public/icons/glance.svg (panel) and the toolbar PNGs, without image libraries.
 import { writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import path from "node:path";
+
+// Geometry in tile units (0..1).
+const N = 5;                 // superellipse exponent: Apple-style continuous corners
+const HS = 0.47;             // tile half-size
+const TOP = [255, 255, 255]; // paper gradient, top
+const BOT = [236, 234, 229]; // paper gradient, bottom (#ECEAE5)
+const INK = [20, 20, 20];    // #141414
+const A = 0.27, B = 0.13;    // eye half-width and half-height
+const R = (A * A + B * B) / (2 * B), C = R - B; // the almond is the overlap of two circles
+const STROKE = 0.045, PUPIL = 0.075;
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -15,36 +26,32 @@ const chunk = (type, data) => {
   const c = Buffer.alloc(4); c.writeUInt32BE(crc(td));
   return Buffer.concat([len, td, c]);
 };
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 function png(size) {
-  const ss = 4; // supersampling
+  const ss = 6;
+  const px = 1 / size;
+  const e = size <= 16 ? 1.32 : size <= 32 ? 1.15 : 1; // a bigger eye at toolbar sizes so it still reads
+  const a = A * e, b = B * e, R = (a * a + b * b) / (2 * b), C = R - b;
+  const stroke = Math.max(STROKE, 1.15 * px);
+  const pupil = Math.max(PUPIL * e, 1.5 * px);
   const rows = [];
-  const mix = (a, b, t) => a + (b - a) * t;
   for (let y = 0; y < size; y++) {
     const row = [0];
     for (let x = 0; x < size; x++) {
       let r = 0, g = 0, b = 0, a = 0;
       for (let sy = 0; sy < ss; sy++) for (let sx = 0; sx < ss; sx++) {
-        const u = (x + (sx + 0.5) / ss) / size, v = (y + (sy + 0.5) / ss) / size;
-        // rounded square
-        const rad = 0.22, dx = Math.max(Math.abs(u - 0.5) - (0.5 - rad), 0), dy = Math.max(Math.abs(v - 0.5) - (0.5 - rad), 0);
-        if (Math.hypot(dx, dy) > rad) continue;
-        const t = (u + v) / 2;
-        let pr = mix(124, 20, t), pg = mix(92, 184, t), pb = mix(255, 196, t);
-        // specular sheen on the top half
-        if (v < 0.45) { const s = (0.45 - v) * 0.5; pr = mix(pr, 255, s); pg = mix(pg, 255, s); pb = mix(pb, 255, s); }
-        // eye: almond = intersection of two circles
-        const cy = 0.5, w = 0.36, k = Math.hypot(u - 0.5, Math.abs(v - cy) + 0.42) ;
-        const inEye = Math.abs(u - 0.5) < w && k < 0.62 && Math.hypot(u - 0.5, (v - cy) * 1.0) < 0.4;
-        if (inEye) { pr = 250; pg = 252; pb = 255; }
-        const d = Math.hypot(u - 0.5, v - cy);
-        if (d < 0.15) { pr = 40; pg = 30; pb = 90; }
-        if (d < 0.07) { pr = 10; pg = 10; pb = 25; }
-        if (Math.hypot(u - 0.545, v - cy + 0.05) < 0.035) { pr = 255; pg = 255; pb = 255; }
-        r += pr; g += pg; b += pb; a += 255;
+        const u = (x + (sx + 0.5) / ss) / size - 0.5, v = (y + (sy + 0.5) / ss) / size - 0.5;
+        const f = Math.pow(Math.abs(u) ** N + Math.abs(v) ** N, 1 / N);
+        if (f > HS) continue;
+        let col = mix(TOP, BOT, (v + HS) / (2 * HS));
+        if (f > HS - px) col = mix(col, INK, 0.1); // hairline edge so the tile holds on a light toolbar
+        const sdf = Math.max(Math.hypot(u, v - C) - R, Math.hypot(u, v + C) - R);
+        if (Math.abs(sdf) <= stroke / 2 || Math.hypot(u, v) <= pupil) col = INK;
+        r += col[0]; g += col[1]; b += col[2]; a++;
       }
-      const n = ss * ss, cov = a / 255;
-      row.push(cov ? Math.round(r / cov) : 0, cov ? Math.round(g / cov) : 0, cov ? Math.round(b / cov) : 0, Math.round(a / n));
+      const n = ss * ss;
+      row.push(a ? Math.round(r / a) : 0, a ? Math.round(g / a) : 0, a ? Math.round(b / a) : 0, Math.round((a / n) * 255));
     }
     rows.push(Buffer.from(row));
   }
@@ -56,6 +63,26 @@ function png(size) {
   ]);
 }
 
+function svg() {
+  const s = 128, k = (n) => +(n * s).toFixed(2);
+  const pts = [];
+  for (let i = 0; i < 160; i++) {
+    const t = (i / 160) * 2 * Math.PI, c = Math.cos(t), sn = Math.sin(t);
+    const x = Math.sign(c) * Math.abs(c) ** (2 / N) * HS, y = Math.sign(sn) * Math.abs(sn) ** (2 / N) * HS;
+    pts.push(`${k(0.5 + x)},${k(0.5 + y)}`);
+  }
+  const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+  const l = k(0.5 - A), rr = k(0.5 + A), m = k(0.5), rad = k(R);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" width="${s}" height="${s}">
+  <defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex(TOP)}"/><stop offset="1" stop-color="${hex(BOT)}"/></linearGradient></defs>
+  <path d="M${pts.join("L")}Z" fill="url(#p)" stroke="${hex(INK)}" stroke-opacity=".08" stroke-width="1"/>
+  <path d="M${l},${m}A${rad},${rad} 0 0 1 ${rr},${m}A${rad},${rad} 0 0 1 ${l},${m}Z" fill="none" stroke="${hex(INK)}" stroke-width="${k(STROKE)}" stroke-linejoin="round"/>
+  <circle cx="${m}" cy="${m}" r="${k(PUPIL)}" fill="${hex(INK)}"/>
+</svg>
+`;
+}
+
 const dir = path.resolve(import.meta.dirname, "..", "public", "icons");
 for (const s of [16, 32, 48, 128]) writeFileSync(path.join(dir, `icon${s}.png`), png(s));
+writeFileSync(path.join(dir, "glance.svg"), svg());
 console.log("icons written");
