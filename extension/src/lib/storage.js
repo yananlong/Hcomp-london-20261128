@@ -18,7 +18,7 @@ export const DEFAULTS = {
   grid: 2,
   profile: "",
   onboarded: false,
-  maxSteps: 25,
+  maxSteps: 40,
 };
 
 const area = () => globalThis.chrome?.storage?.local;

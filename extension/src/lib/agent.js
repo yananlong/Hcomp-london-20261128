@@ -110,7 +110,7 @@ const describeCall = (name, a) => {
 export async function runAgent({ tabId, action, settings, signal, onEvent = () => {}, confirm, ask }) {
   let page = new Page(tabId);
   let stoppedByUser = false;
-  page.onDetach = () => { stoppedByUser = true; };
+  page.onDetach = (reason) => { if (reason === "canceled_by_user") stoppedByUser = true; };
   let newTab = null;
   const onCreated = (t) => { if (t.openerTabId === page.tabId) newTab = t.id; };
   chrome.tabs.onCreated.addListener(onCreated);
@@ -127,7 +127,8 @@ export async function runAgent({ tabId, action, settings, signal, onEvent = () =
     for (let step = 1; step <= settings.maxSteps; step++) {
       if (signal.aborted || stoppedByUser) throw new DOMException("Stopped", "AbortError");
 
-      // Observe
+      // Observe (re-attach if the debugger dropped for any reason other than the user cancelling)
+      if (!page.attached) await page.attach();
       const vp = await page.viewport();
       const shot = await withOverlayHidden(page.tabId, () => page.screenshot(1280));
       const tab = await chrome.tabs.get(page.tabId).catch(() => null);
@@ -175,7 +176,7 @@ export async function runAgent({ tabId, action, settings, signal, onEvent = () =
           const id = newTab; newTab = null;
           await page.detach();
           await chrome.tabs.update(id, { active: true });
-          page = new Page(id); page.onDetach = () => { stoppedByUser = true; };
+          page = new Page(id); page.onDetach = (reason) => { if (reason === "canceled_by_user") stoppedByUser = true; };
           await page.attach();
           await page.settle(8000);
           result += " A new tab opened from that click; you are now in the new tab.";
@@ -185,8 +186,8 @@ export async function runAgent({ tabId, action, settings, signal, onEvent = () =
         messages.push({ role: "tool", tool_call_id: call.id, content: result });
       }
     }
-    status("Stopped: step limit reached", "error");
-    return { ok: false, answer: `I stopped after ${settings.maxSteps} steps without finishing.` };
+    status("Step limit reached", "error");
+    return { ok: false, answer: `I took ${settings.maxSteps} steps and still was not done. Tap the action again to carry on from here.` };
   } catch (e) {
     if (e.name === "AbortError" || stoppedByUser) {
       status("Stopped", "error");

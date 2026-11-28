@@ -55,6 +55,7 @@ function Main({ s, update }) {
   const [run, setRun] = useState(null); // { action, idx, events, status, answer }
   const runningRef = useRef(false);
   const abortRef = useRef(null);
+  const stopArm = useRef(0);
   const [confirmQ, setConfirmQ] = useState(null);
   const confirmRef = useRef(null); confirmRef.current = confirmQ;
   const [showSettings, setShowSettings] = useState(false);
@@ -72,7 +73,12 @@ function Main({ s, update }) {
       c.resolve((q % g) * 2 < g); // left half = yes, right half = no, whatever the grid size
       return;
     }
-    if (runningRef.current) { abortRef.current?.abort(); speak("Stopping."); return; }
+    if (runningRef.current) { // a stray blink must not kill a run: stop needs two long blinks within 3 s
+      const now = Date.now();
+      if (now - stopArm.current < 3000) { stopArm.current = 0; abortRef.current?.abort(); speak("Stopping."); }
+      else { stopArm.current = now; setToast("Long-blink again within 3 seconds to stop."); }
+      return;
+    }
     const a = actionsRef.current[q];
     if (modeRef.current === "test") {
       toPage("select", { cell: q }); setTestHits((h) => h + 1);
@@ -574,7 +580,7 @@ function RunCard({ run, confirmQ, onStop, onClose, gazeOn }) {
         {running && !confirmQ && <div className="step doing"><span className="ic">…</span><div>{run.waiting ? `Rate limited, retrying in ${run.waiting}s` : "Holo is looking at the page…"}</div></div>}
       </div>
       {confirmQ && <Composer q={confirmQ} gazeOn={gazeOn} />}
-      {running && gazeOn && !confirmQ && <p className="muted" style={{ marginTop: 8 }}>Long-blink to stop.</p>}
+      {running && gazeOn && !confirmQ && <p className="muted" style={{ marginTop: 8 }}>Long-blink twice to stop.</p>}
     </section>
   );
 }

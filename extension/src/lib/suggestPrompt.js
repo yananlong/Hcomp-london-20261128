@@ -40,7 +40,7 @@ export const SCHEMA = (n) => ({
 export function buildSuggestPrompt({ info, n, ideas = [], profile = "" }) {
   return [
     `You design the action menu of an eye-controlled browser assistant for people who cannot use a mouse or keyboard. They pick one of ${n} tiles with their eyes, and a browser agent does the whole job for them.`,
-    `Look at the screenshot. Decide what kind of page this is and what a person here most likely wants. Then propose exactly ${n} GOALS for this page as it is now.`,
+    `Look at the screenshot. Decide what kind of page this is and what a person here most likely wants. Then propose exactly ${n} GOALS for this page as it is now. They must all be different and doable from here; if the page is rich, vary them (read, search, filter, compare, act, navigate).`,
     [
       `What a good tile is:`,
       `- An outcome the person wants, not a single click. The agent will do all the clicking. Good: "Find a hotel in Paris for this weekend, sort by rating". Bad: "Click the Select dates button".`,
