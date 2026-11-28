@@ -18,9 +18,9 @@ export const SCHEMA = (n) => ({
       items: {
         type: "object",
         properties: {
-          emoji: { type: "string", description: "One emoji" },
+          emoji: { type: "string", description: "2 or 3 expressive emojis that capture the goal, e.g. \"🏨🌙\"" },
           title: { type: "string", description: "2-4 words naming the outcome; never starts with Click" },
-          detail: { type: "string", description: "2-5 words of context copied from the page (a name, place, price, date)" },
+          detail: { type: "string", description: "2-5 words of context copied from the page (a name, place, price, date), with one fitting emoji at the end" },
           anchor: { type: "string", description: "The visible text of the on-screen element this task starts from" },
           task: { type: "string", description: "Full instruction for a browser agent, concrete and achievable from this page" },
           steps: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 6, description: "Planned UI steps, 3-7 words each" },
@@ -49,6 +49,7 @@ export function buildSuggestPrompt({ info, n, ideas = [], profile = "" }) {
       `- An article or document: summarise it, find a key fact, read a section aloud, open the most relevant related page.`,
       `- Search results: open the best result, refine or filter, compare the top few and tell me.`,
       `- A detail page (item, hotel, product, video): get the key facts, act on it (stopping before payment), find alternatives.`,
+      `- A shop or product page: find the product, compare the top few, add to basket, and get as far as checkout (stopping before payment). A basket page: go to checkout and read back items, delivery and total.`,
       `- A game: start a game, make a move, solve the puzzle on screen.`,
       `- At most ONE tile for a cookie or consent banner ("Reject non-essential cookies"), and at most ONE plain navigation tile (back, home or a menu section). Everything else must be real goals.`,
       `- Leave out site-admin and power-user actions: editing a wiki, viewing source, page information, history, settings, privacy settings, language switches, help pages.`,
@@ -57,6 +58,7 @@ export function buildSuggestPrompt({ info, n, ideas = [], profile = "" }) {
     ].join("\n"),
     [
       `Fields:`,
+      `- emoji: 2-3 fitting emojis, playful and specific to the goal.`,
       `- title: 2-4 words, an outcome ("Summarise History", "Cheapest flight to Paris"). Never starts with "Click".`,
       `- detail: 2-5 words of context from the page. Do not repeat the title or task.`,
       `- anchor: visible text of the element where the task starts.`,

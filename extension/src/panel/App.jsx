@@ -107,7 +107,7 @@ function Main({ s, update }) {
   const refreshTab = useCallback(async () => {
     const t = await activeTab();
     if (tabRef.current && t && tabRef.current.id !== t.id) toPage("grid", { visible: false }, tabRef.current.id);
-    tabRef.current = t; setTab(t ? { id: t.id, url: t.url, title: t.title, windowId: t.windowId } : null);
+    tabRef.current = t; setTab((p) => (t ? (p && p.id === t.id && p.url === t.url && p.title === t.title ? p : { id: t.id, url: t.url, title: t.title, windowId: t.windowId }) : null));
     if (t && isScriptable(t.url)) {
       const p = await ensureOverlay(t.id).catch(() => null);
       if (p?.w) setPageW(p.w);
@@ -224,28 +224,37 @@ function Main({ s, update }) {
   }, [startCamera]);
 
   // ---- suggestions -----------------------------------------------------------------------------
+  // Suggestions are cached per page (origin + path, ignoring #hash / ?query churn), failures included,
+  // so nothing refetches in a loop. Only a new page, a grid-size change, or the refresh button asks again.
+  const pageKey = (u) => { try { const x = new URL(u); return x.origin + x.pathname; } catch { return u || ""; } };
+  const inflight = useRef("");
   const refreshActions = useCallback(async (force = false) => {
     const t = tabRef.current;
     if (!t || !isScriptable(t.url)) { setActions(presetsFor("", n)); setSuggest({ loading: false, source: "presets", error: null }); return; }
-    const key = `${n}|${t.url}`;
-    if (!force && cache.current.has(key)) { const c = cache.current.get(key); setActions(c.actions); setSuggest({ loading: false, source: c.source, error: null }); return; }
+    const key = `${n}|${pageKey(t.url)}`;
+    if (!force && cache.current.has(key)) { const c = cache.current.get(key); setActions(c.actions); setSuggest({ loading: false, source: c.source, error: c.error || null }); return; }
+    if (inflight.current === key) return;
+    inflight.current = key;
     setActions(presetsFor(t.url, n));
     setSuggest({ loading: !!sRef.current.hKey, source: "presets", error: null });
     try {
       const r = await suggestActions({ tab: t, n, settings: sRef.current });
-      if (tabRef.current?.url !== t.url) return; // navigated meanwhile
+      cache.current.set(key, r);
+      if (pageKey(tabRef.current?.url) !== pageKey(t.url)) return; // navigated meanwhile
       setActions(r.actions);
       setSuggest({ loading: false, source: r.source, error: r.error || null });
-      if (r.source === "holo") cache.current.set(key, r);
     } catch (e) {
+      cache.current.set(key, { actions: presetsFor(t.url, n), source: "presets", error: e.message });
       setSuggest({ loading: false, source: "presets", error: e.message });
-    }
+    } finally { inflight.current = ""; }
   }, [n]);
+  const shownKey = tab?.url ? pageKey(tab.url) : "";
   useEffect(() => {
-    if (running || !s.onboarded) { if (!s.onboarded) setActions(presetsFor(tab?.url || "", n)); return; }
-    const id = setTimeout(() => refreshActions(false), 600);
+    if (!s.onboarded) { setActions(presetsFor(tab?.url || "", n)); return; }
+    if (running) return; // never touch the menu mid-run
+    const id = setTimeout(() => refreshActions(false), 1200);
     return () => clearTimeout(id);
-  }, [tab?.url, n, s.onboarded, running, refreshActions]); // eslint-disable-line
+  }, [shownKey, n, s.onboarded, running, refreshActions]); // eslint-disable-line
 
   // ---- run an action ---------------------------------------------------------------------------
   const push = useCallback((item) => setRun((r) => (r ? { ...r, thread: [...r.thread, item] } : r)), []);

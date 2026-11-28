@@ -76,12 +76,35 @@ const car = {
   }),
 };
 
-export const FLOWS = { hotel, flight, car };
+const shop = {
+  questions: [
+    { key: "what", question: "What do you want to buy?", options: opt("Headphones", "Running shoes", "A phone case", "A birthday gift") },
+    { key: "budget", question: "What is your budget?", options: opt("Under £25", "£25 to £75", "£75 to £200", "No limit") },
+    { key: "pref", question: "What matters most?", options: opt("Best reviewed", "Lowest price", "Fastest delivery") },
+    { key: "end", question: "How far should I go?", options: opt("Add to basket", "Go as far as checkout", "Just show me options") },
+  ],
+  build: (a) => ({
+    task: `On this shop, find: ${a.what}. Budget: ${a.budget}. Priority: ${a.pref}. Work through the steps in order. When results show, read the top 2-4 and ask which one to open. Goal: ${a.end}. If the goal is checkout: add the chosen item to the basket, open the basket, press Checkout / Proceed to checkout (choose guest checkout if offered), and keep going until the page asks for card details or shows a final Place order / Pay button. Never enter card details or passwords and never press the final pay button; tell me what the checkout page shows (items, delivery, total).`,
+    steps: [
+      "Search for the product",
+      `Filter: ${a.budget}`,
+      `Sort by ${a.pref}`,
+      "Ask which product to open",
+      "Pick options and add to basket",
+      "Open the basket",
+      "Press Checkout and continue to payment",
+      "Stop before payment details",
+    ],
+  }),
+};
+
+export const FLOWS = { hotel, flight, car, shop };
 
 /** Which flow, if any, an action belongs to: an explicit `flow` key, or (on booking.com) its title. */
 export function flowFor(action, url) {
   if (action.flow) return FLOWS[action.flow] || null;
   let host = ""; try { host = new URL(url).hostname; } catch { /* not a URL */ }
+  if (/(^|\.)(amazon|ebay|argos|johnlewis|etsy|asos|zalando|walmart|target|bestbuy|currys|tesco|ikea|aliexpress|temu)\./.test(host) && /\b(find|search|buy|shop|product)\b/i.test(`${action.title} ${action.task}`) && !/checkout|basket|cart/i.test(action.title)) return shop;
   if (!/(^|\.)booking\.com$/.test(host)) return null;
   const t = `${action.title} ${action.task}`;
   if (/\bflight|fly\b/i.test(t)) return flight;

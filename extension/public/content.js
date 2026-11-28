@@ -66,7 +66,7 @@
 #status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #edge{position:fixed;inset:0;box-shadow:inset 0 0 0 2px rgba(20,20,20,.5)}
 @keyframes spin{to{transform:rotate(360deg)}}
-#tuner{position:fixed;left:16px;bottom:16px;width:240px;padding:12px 14px 12px;border-radius:16px;transition:opacity .25s}
+#tuner{position:fixed;left:50%;top:14px;transform:translateX(-50%);width:240px;padding:12px 14px 12px;border-radius:16px;transition:opacity .25s}
 #tuner .top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 #tuner .lbl{font-size:14px;font-weight:500;color:#141414}
 #tuner .hint{font-size:11px;color:#9A958D;white-space:nowrap}

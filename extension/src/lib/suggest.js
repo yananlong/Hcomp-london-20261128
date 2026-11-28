@@ -6,9 +6,25 @@ import { SCHEMA, buildSuggestPrompt, parseSuggestions } from "./suggestPrompt.js
 import { shrink } from "./cdp.js";
 import { toPage, withOverlayHidden } from "./page.js";
 
-const A = (emoji, title, detail, task, steps, questions = [], flow) => ({ emoji, title, detail, task, steps, questions, flow });
+// Every tile gets a short emoji cluster: its own emoji plus two companions.
+const MORE = { "🏨": "🛏️🌙", "✈️": "🧳🌍", "🚗": "🛣️🔑", "⭐": "🏆👍", "💷": "💰📉", "🚕": "🛬📍", "🎡": "🎟️😄", "🍳": "☕🥐", "🧳": "🗂️✅", "♟️": "🤖👑", "🚀": "♞🎯", "🧩": "💡🧠", "🤖": "♟️✨", "⚡": "⏱️🔥", "📚": "🎓📖", "🔍": "📊🧐", "🏳️": "🤝😌", "📺": "👀🏁", "💬": "😊🚶", "👍": "😄🙌", "📨": "📬✍️", "🔎": "👀📄", "🗓️": "⏰🙏", "✅": "📖👌", "➕": "👤💬", "📌": "⭐📍", "🔕": "🌙😴", "📝": "✍️📋", "🏆": "🚀💻", "🇬🇧": "🎉🏙️", "🎓": "💻🙌", "🤝": "✉️🌟", "📰": "🗞️🔔", "💼": "🧑‍💼📈", "📅": "⏳🔔", "✉️": "📬💌", "🗺️": "🧭🚶", "☀️": "🌤️🌡️", "🍕": "😋📍", "🎬": "🍿🎟️", "💱": "💶🔄", "🕐": "🗼🌏", "🖼️": "🐶📷", "🧭": "👀💡", "⬇️": "📜👀", "▶️": "👆✨", "🔐": "🔑🙂", "📞": "🆘💁", "⬅️": "↩️🙂", "🏠": "🔄✨", "🛒": "🧺✨", "🛍️": "🏷️✨", "💳": "🧾🔒", "🏷️": "💸🔥", "⭐️": "👍🏆" };
+const withMore = (e) => (MORE[e] ? `${e}${MORE[e]}` : e);
+const A = (emoji, title, detail, task, steps, questions = [], flow) => ({ emoji: withMore(emoji), title, detail, task, steps, questions, flow });
+
+const SHOP = [
+  A("🔎", "Find a product", "Search the shop", "Search this shop for the product I ask about, open the best match and tell me its price and rating.", ["Click the search box", "Type the product", "Open the best result"], ["What are you looking for?", "What is your budget?", "Any brand or size?"], "shop"),
+  A("🛒", "Add to basket", "This item", "On this product page, choose any needed size or colour (ask me which), then press Add to basket / Add to cart.", ["Pick options", "Press Add to basket"], ["Which size or colour?", "How many?"]),
+  A("🧺", "Open my basket", "Review items", "Open the shopping basket / cart and tell me what is in it and the total.", ["Open the basket", "Read the items"]),
+  A("💳", "Go to checkout", "Stop before paying", "Open the basket and press Checkout / Proceed to checkout, continuing until the page asks for payment details or a final Place order button. Do not enter card details and do not press the final pay / place order button. Tell me what is on the checkout page.", ["Open the basket", "Press Checkout", "Continue through the steps", "Stop at payment"]),
+  A("📦", "Delivery options", "Fastest vs cheapest", "On the checkout or product page, read the delivery options and prices and tell me the fastest and the cheapest.", ["Find delivery options", "Read them out"]),
+  A("🏷️", "Best deals", "Today", "Open today's deals or offers and tell me the three best ones.", ["Open Deals", "Read the top three"]),
+  A("💷", "Cheapest first", "Sort by price", "Sort the current results by price, lowest first.", ["Open sort menu", "Choose lowest price"]),
+  A("⭐", "Top rated", "4 stars and up", "Filter the current results to 4 stars and up and tell me the top three.", ["Find the rating filter", "Tick 4 stars & up"]),
+  A("🧾", "Order history", "My orders", "Open my orders / order history page.", ["Open the account menu", "Choose Orders"]),
+];
 
 export const PRESETS = [
+  { match: /(^|\.)(amazon\.[a-z.]+|ebay\.[a-z.]+|argos\.co\.uk|johnlewis\.com|etsy\.com|asos\.com|zalando\.[a-z.]+|walmart\.com|target\.com|bestbuy\.com|currys\.co\.uk|tesco\.com|ikea\.com|shopify\.com|aliexpress\.com|temu\.com)$/, actions: SHOP },
   {
     match: /(^|\.)booking\.com$/,
     actions: [

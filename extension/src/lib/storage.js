@@ -1,9 +1,12 @@
 // Settings live in chrome.storage.local (this browser profile only; never synced).
 import { useEffect, useState, useCallback } from "react";
 
+// Optional gitignored src/lib/keys.local.js supplies default keys for local builds (never committed).
+const LOCAL = Object.values(import.meta.glob("./keys.local.js", { eager: true }))[0]?.default ?? {};
+
 export const DEFAULTS = {
-  hKey: "",
-  mistralKey: "",
+  hKey: LOCAL.hKey || "",
+  mistralKey: LOCAL.mistralKey || "",
   agentModel: "holo3-1-35b-a3b",
   suggestModel: "holo3-1-35b-a3b",
   ttsModel: "voxtral-mini-tts-3-0",
@@ -21,7 +24,11 @@ export const DEFAULTS = {
 const area = () => globalThis.chrome?.storage?.local;
 
 // Old defaults that were saved by pressing Save; move them to the current default.
-const migrate = (s) => (s.voice === "gb_jane_neutral" ? { ...s, voice: DEFAULTS.voice } : s);
+const migrate = (s) => {
+  const o = s.voice === "gb_jane_neutral" ? { ...s, voice: DEFAULTS.voice } : s;
+  // An empty saved key must not hide the built-in one.
+  return { ...o, hKey: o.hKey || DEFAULTS.hKey, mistralKey: o.mistralKey || DEFAULTS.mistralKey };
+};
 
 export async function loadSettings() {
   const a = area();
