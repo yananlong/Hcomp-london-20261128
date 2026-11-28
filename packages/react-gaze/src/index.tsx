@@ -59,7 +59,7 @@ export interface UseGazeOptions {
   modelBaseUrl?: string;
   /** Treat each click as "I am looking here" and refine the fit (drift correction). Default false. */
   clickRefine?: boolean;
-  /** Eyes closed this long (ms) counts as a select. Natural blinks are < 400 ms. Default 800. */
+  /** Eyes closed this long (ms) counts as a select. Natural blinks are < 400 ms. Default 500. */
   longBlinkMs?: number;
   /** Fired on a long blink with the quadrant you were looking at just before closing your eyes. */
   onSelect?: (q: Quadrant) => void;
@@ -131,7 +131,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const calibratedRef = useRef(false);
   const fitting = useRef(false);
   const onSelect = useRef(opts.onSelect); onSelect.current = opts.onSelect;
-  const longBlinkMs = useRef(opts.longBlinkMs ?? 800); longBlinkMs.current = opts.longBlinkMs ?? 800;
+  const longBlinkMs = useRef(opts.longBlinkMs ?? 500); longBlinkMs.current = opts.longBlinkMs ?? 500;
   const quadRef = useRef<Quadrant | null>(null);
   const quadHist = useRef<{ t: number; q: Quadrant }[]>([]);
   const blink = useRef<{ since: number; last: number; quad: Quadrant | null; fired: boolean } | null>(null);
