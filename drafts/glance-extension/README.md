@@ -69,7 +69,8 @@ node tests/cdp-check.mjs 9417 http://127.0.0.1:8931/page.html docs/screenshot.pn
 ```
 
 It verifies: shadow-DOM mount, starts hidden with only the •• Show tab, double-click Show reveals the 3 × 3
-board, hover highlights exactly the tile under the pointer (shadow-root hit-testing), clicking a tile shows
+board, hover highlights exactly the tile under the pointer (the engine hit-tests via the board's root
+node — `getRootNode().elementFromPoint` in glance-ui — so it works inside the shadow root), clicking a tile shows
 “You said …” **and** delivers `glance:say` to the background worker, and Alt+G toggles the board both ways.
 It saves a screenshot of the board. Last run: **all checks passed** (see `docs/screenshot.png`).
 
