@@ -1,22 +1,57 @@
+"""Smoke test for the H Company chat-completions API.
+
+Run from anywhere:  python3 drafts/demo.py ["optional prompt"]
+Reads HCOMPANY_API_KEY from the environment or the repo-root .env file.
+"""
+import json
 import os
-import json, urllib.request
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
 
-def load_env(path=".env"):
-    for line in open(path):
-        k, _, v = line.strip().partition("=")
-        if k and not k.startswith("#"):
-            os.environ.setdefault(k, v)
+API_URL = "https://api.hcompany.ai/v1/chat/completions"
+MODEL = "holo3-1-35b-a3b"
+ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 
-load_env()
-req = urllib.request.Request(
-    "https://api.hcompany.ai/v1/chat/completions",
-    data=json.dumps({
-        "model": "holo3-1-35b-a3b",
-        "messages": [{"role": "user", "content": "Say hello in one short sentence."}],
-        "max_tokens": 200,
-    }).encode(),
-    headers={"Authorization": f"Bearer {os.environ['HCOMPANY_API_KEY']}", "Content-Type": "application/json"},
-)
-with urllib.request.urlopen(req, timeout=60) as r:
-    print(r.status)
-    print(json.load(r)["choices"][0]["message"])
+
+def load_env(path=ENV_PATH):
+    """Load KEY=value lines into os.environ (shell vars win). Strips quotes."""
+    if not path.exists():
+        return
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, _, v = line.partition("=")
+            os.environ.setdefault(k.strip(), v.strip().strip("'\""))
+
+
+def chat(prompt, max_tokens=200):
+    key = os.environ.get("HCOMPANY_API_KEY")
+    if not key:
+        sys.exit(f"HCOMPANY_API_KEY not set. Add it to {ENV_PATH} (see .env.example).")
+
+    req = urllib.request.Request(
+        API_URL,
+        data=json.dumps({
+            "model": MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": max_tokens,
+        }).encode(),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)["choices"][0]["message"]["content"]
+    except urllib.error.HTTPError as e:
+        sys.exit(f"HTTP {e.code} from API: {e.read().decode(errors='replace')}")
+    except urllib.error.URLError as e:
+        sys.exit(f"Could not reach API: {e.reason}")
+
+
+if __name__ == "__main__":
+    load_env()
+    prompt = " ".join(sys.argv[1:]) or "Say hello in one short sentence."
+    print(chat(prompt))
