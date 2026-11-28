@@ -8,6 +8,17 @@
   --rule: rgba(20, 20, 20, .16);
   --rule-strong: rgba(20, 20, 20, .5);
   --bad: #A72A22;
+  /* Valence (the pleasant ↔ unpleasant axis of the mood model), for answer boards: row = meaning.
+     Drawn from the feeling palette: positive = green family, negative = red family, neutral = sand (no feeling). */
+  --pos: #B2E3C3; --pos-strong: #3DB46E;
+  --neu: #E8DFCB; --neu-strong: #C9BB9B;
+  --neg: #F7B0A6; --neg-strong: #EC5D4F;
+  /* Stationery: dot-grid notebook paper, cards that lift off the page, a soft gaze glow.
+     The glow is the only colour that carries no meaning: it just shows where you are looking. */
+  --dot: rgba(20, 20, 20, .11);
+  --dots: radial-gradient(var(--dot) 1.2px, transparent 1.7px) 0 0 / 28px 28px;
+  --lift: 0 1px 2px rgba(20, 20, 20, .07), 0 16px 30px -20px rgba(20, 20, 20, .38);
+  --gaze-a: rgba(246, 168, 206, .62); --gaze-b: rgba(188, 166, 242, .5);
   --radius: 28px;
   --gap: 24px;
   --head: 88px;
@@ -51,11 +62,29 @@ button { font: inherit; }
 .target {
   position: relative; overflow: hidden; cursor: pointer; user-select: none;
   border: 0; border-radius: var(--radius); background: var(--paper-2); color: var(--ink);
-  box-shadow: inset 0 0 0 2px var(--rule-strong);
+  box-shadow: inset 0 0 0 2px var(--rule-strong), var(--lift);
   transition: background .15s, box-shadow .15s;
 }
 .target[data-on] { box-shadow: inset 0 0 0 6px currentColor; }
-.target .fill { position: absolute; left: 0; bottom: 0; height: 16px; width: calc(var(--p, 0) * 100%); background: currentColor; pointer-events: none; }
+/* Looked at: registration corner marks, like a viewfinder on a notebook page. */
+.target::before {
+  content: ""; position: absolute; inset: 14px; pointer-events: none; opacity: 0; transform: scale(1.04);
+  transition: opacity .18s, transform .35s var(--spring, ease-out);
+  --c: currentColor; --l: 34px; --w: 4px;
+  background:
+    linear-gradient(var(--c) 0 0) top left / var(--l) var(--w), linear-gradient(var(--c) 0 0) top left / var(--w) var(--l),
+    linear-gradient(var(--c) 0 0) top right / var(--l) var(--w), linear-gradient(var(--c) 0 0) top right / var(--w) var(--l),
+    linear-gradient(var(--c) 0 0) bottom left / var(--l) var(--w), linear-gradient(var(--c) 0 0) bottom left / var(--w) var(--l),
+    linear-gradient(var(--c) 0 0) bottom right / var(--l) var(--w), linear-gradient(var(--c) 0 0) bottom right / var(--w) var(--l);
+  background-repeat: no-repeat;
+}
+.target[data-look]::before { opacity: 1; transform: none; }
+/* Long-blink / dwell progress: a ruler that fills along the bottom edge. */
+.target .fill {
+  position: absolute; left: 0; bottom: 0; height: 18px; width: calc(var(--p, 0) * 100%); pointer-events: none;
+  background: linear-gradient(currentColor 0 0) bottom / 100% 6px no-repeat,
+              repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 14px) bottom / 100% 18px no-repeat;
+}
 .target.chosen { box-shadow: inset 0 0 0 18px currentColor; }
 .target svg { width: 1em; height: 1em; flex: none; }
 .lbl { display: flex; align-items: center; justify-content: center; gap: 20px; height: 100%; }
@@ -155,9 +184,11 @@ mark { padding: 0 .18em .04em; border-radius: 10px; font-weight: 500; }
 .light {
   position: fixed; left: 0; top: 0; z-index: 800; pointer-events: none;
   width: 320px; height: 320px; margin: -160px 0 0 -160px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, .95), rgba(255, 255, 255, .45) 50%, rgba(255, 255, 255, 0));
-  mix-blend-mode: soft-light; opacity: 0; transition: opacity .2s; will-change: transform;
+  background: radial-gradient(closest-side, var(--gaze-a), var(--gaze-b) 55%, transparent);
+  filter: blur(10px); mix-blend-mode: multiply; /* multiply only ever darkens, so text contrast never drops */ opacity: 0; transition: opacity .2s; will-change: transform;
 }
+/* One indicator at a time: on a target, the corner marks show where you are looking, so the glow steps back. */
+.glance-overlay:has([data-look]) .light, .app:has([data-look]) .light, .glance:has([data-look]) ~ .light { opacity: 0 !important; }
 .debug .light::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--bad); }
 
 /* ---------- calibration (paper + ink) ---------- */
@@ -267,9 +298,11 @@ mark { padding: 0 .18em .04em; border-radius: 10px; font-weight: 500; }
 
 /* ---------- the •• command tab: this target also has a double-blink command ---------- */
 .cmd {
-  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
-  display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 12px;
-  background: var(--paper-2); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink);
+  /* A strip of washi tape stuck to the card: slightly turned, faintly striped. */
+  position: absolute; left: 50%; bottom: 18px; translate: -50% 0; rotate: -1.2deg;
+  display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; border-radius: 3px;
+  background: repeating-linear-gradient(-45deg, rgba(20, 20, 20, .045) 0 6px, transparent 6px 12px), var(--paper-2);
+  color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink), 0 2px 6px rgba(20, 20, 20, .12);
   font-size: 19px; font-weight: 500; white-space: nowrap; transition: background .2s, color .2s;
 }
 .cmd svg { width: 18px; height: 18px; }
@@ -280,7 +313,7 @@ mark { padding: 0 .18em .04em; border-radius: 10px; font-weight: 500; }
 .target.commanded .cmd { animation: pop .45s var(--spring); }
 
 /* On list options the text sits at the bottom, so the tab moves to the top-left. */
-.opt.has-cmd .cmd { top: 22px; bottom: auto; left: 28px; transform: none; }
+.opt.has-cmd .cmd { top: 22px; bottom: auto; left: 28px; translate: none; }
 
 /* ================= motion =================
    Springy, physical, precise: things scale up a touch and settle with a soft overshoot.

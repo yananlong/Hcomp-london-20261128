@@ -2,12 +2,11 @@ import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { useDwellEngine } from "./dwell.jsx";
 import { Grid, Cell } from "./Grid.jsx";
 import { BANKS, COMMAND_CELLS, tileOf } from "./banks.js";
-import { FAMILIES } from "./feelings.js";
 
 /*
  * Overlay — the 3 × 3 answer board that floats over the website the assistant is working on (PR #9,
- * redrawn in the Glance language). Frosted paper tiles: the page stays visible behind them; the tile
- * you look at turns solid.
+ * redrawn in the Glance language). Frosted tiles coloured by row meaning (positive green, neutral sand,
+ * negative red, from the feeling palette); the page stays visible behind them; the tile you look at turns solid.
  *
  *   <Overlay ref={ui} input={inputRef} question={q} onSay={fn} />
  *   ui.current.select()   long blink   → choose the answer you're looking at
@@ -29,7 +28,6 @@ const Chevron = ({ dir }) => (
     <path d={dir === "left" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
   </svg>
 );
-const family = (id) => FAMILIES.find((f) => f.id === id);
 
 export const Overlay = forwardRef(function Overlay(
   { input, banks = BANKS, question, onSay, startHidden = false, initialBank = 0, dwell = false }, ref,
@@ -82,12 +80,11 @@ export const Overlay = forwardRef(function Overlay(
           <div className="ov-board" key={B.id}>
             <Grid n={3} label={B.name}>
               {B.tiles.map((raw, i) => {
-                const t = tileOf(raw, i), f = family(t.family);
+                const t = tileOf(raw, i);
                 return (
-                  <Cell key={i} n={3} cell={String(i)} className={`ov-tile ${f ? "feel" : ""}`}
-                    style={f ? { "--tile": f.base, "--tile-light": f.light } : undefined}
+                  <Cell key={i} n={3} cell={String(i)} className={`ov-tile ${t.tone}`}
                     onSelect={() => say(t)} command={commands[i]}>
-                    <span className="ov-label">{!f && <Mark tone={t.tone} />}{t.label}</span>
+                    <span className="ov-label"><Mark tone={t.tone} />{t.label}</span>
                   </Cell>
                 );
               })}
