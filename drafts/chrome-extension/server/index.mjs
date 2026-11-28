@@ -1,7 +1,7 @@
 // Local backend: keeps API keys off the client. Binds to 127.0.0.1 only.
 //   POST /api/vision  {image(dataURL), question, context?}  -> H Company (Holo3)
 //   POST /api/tts     {text, voice_id?}                     -> Mistral Voxtral TTS
-//   POST /api/stt     {audio(base64), mime}                 -> Mistral Voxtral transcription
+//   POST /api/stt     {audio(base64), mime, language?}               -> Mistral Voxtral transcription
 //   POST /api/ticket  {page, step, summary, details?}       -> Zendesk
 //   GET  /api/health
 import http from "node:http";
@@ -80,8 +80,8 @@ function parseVision(raw) {
 }
 
 async function tts({ text, voice_id }) {
-  const key = env("MISTRAL_API_KEY");
-  if (!key) throw new HttpError(501, "MISTRAL_API_KEY not set in .env");
+  const key = env("VOXTRAL_API_KEY");
+  if (!key) throw new HttpError(501, "VOXTRAL_API_KEY not set in .env");
   if (!text) throw new HttpError(400, "text required");
   const r = await fetch("https://api.mistral.ai/v1/audio/speech", {
     method: "POST",
@@ -93,12 +93,13 @@ async function tts({ text, voice_id }) {
   return { audio_data: JSON.parse(body).audio_data, mime: "audio/mpeg" };
 }
 
-async function stt({ audio, mime }) {
-  const key = env("MISTRAL_API_KEY");
-  if (!key) throw new HttpError(501, "MISTRAL_API_KEY not set in .env");
+async function stt({ audio, mime, language }) {
+  const key = env("VOXTRAL_API_KEY");
+  if (!key) throw new HttpError(501, "VOXTRAL_API_KEY not set in .env");
   if (!audio) throw new HttpError(400, "audio required");
   const form = new FormData();
   form.set("model", STT_MODEL);
+  if (language && /^[a-z]{2}$/.test(language)) form.set("language", language);
   const ext = (mime || "audio/webm").includes("ogg") ? "ogg" : (mime || "").includes("mp4") ? "mp4" : "webm";
   form.set("file", new Blob([Buffer.from(audio, "base64")], { type: mime || "audio/webm" }), `speech.${ext}`);
   const r = await fetch("https://api.mistral.ai/v1/audio/transcriptions", {
@@ -142,7 +143,7 @@ const routes = {
   "GET /api/health": async () => ({
     ok: true,
     vision: !!env("HCOMPANY_API_KEY"),
-    voice: !!env("MISTRAL_API_KEY"),
+    voice: !!env("VOXTRAL_API_KEY"),
     zendesk: !!(env("ZENDESK_SUBDOMAIN") && env("ZENDESK_EMAIL") && (env("ZENDESK_API_TOKEN") || env("ZENDESK_PASSWORD"))),
   }),
 };
