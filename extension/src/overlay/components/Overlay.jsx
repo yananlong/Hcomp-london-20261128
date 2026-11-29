@@ -33,22 +33,27 @@ export function Veil() {
 }
 
 // The gaze grid, fed from the store.
+// A yes / no question is always two big halves, left and right, whatever grid the panel uses.
+// The panel still sends the cell in its own grid, so the left half of the columns means Yes.
 function ConnectedGrid() {
   const g = useOverlay((s) => s.grid);
-  const looking = useOverlay((s) => s.gaze.cell);
+  const cell = useOverlay((s) => s.gaze.cell);
   const progress = useOverlay((s) => s.gaze.progress);
+  const closed = useOverlay((s) => s.gaze.closed);
   const selection = useOverlay((s) => s.selection);
+  const yn = g.mode === "confirm";
+  const looking = yn && cell >= 0 ? ((cell % g.cols) * 2 < g.cols ? 0 : 1) : cell;
   const tiles = useMemo(() => {
-    if (g.mode === "confirm") return confirmTiles(g.cols, g.rows, g.confirmText);
+    if (yn) return confirmTiles(2, 1, g.confirmText);
     return Array.from({ length: g.cols * g.rows }, (_, i) => {
       const t = g.tiles[i] || {};
       return { title: t.title || (g.mode === "test" ? `Cell ${i + 1}` : ""), detail: t.detail || "", variant: t.variant };
     });
-  }, [g]);
+  }, [g, yn]);
   return (
     <GazeGrid
-      cols={g.cols} rows={g.rows} tiles={tiles} visible={g.visible} accent={g.accent} skin={g.skin}
-      looking={g.visible ? looking : -1} progress={progress} selection={selection}
+      cols={yn ? 2 : g.cols} rows={yn ? 1 : g.rows} tiles={tiles} visible={g.visible} accent={g.accent} skin={g.skin}
+      looking={g.visible ? looking : -1} progress={progress} closed={closed} selection={selection}
     />
   );
 }

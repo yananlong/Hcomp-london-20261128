@@ -8,9 +8,12 @@ import { densityOf } from "../layouts.js";
 // tiles      [{ title, detail, variant? }] in reading order
 // looking    index of the tile being looked at, or -1
 // progress   0 to 1 for that tile
+// closed     the eyes are shut while progress runs (a long blink). Then the tile doesn't fill:
+//            nobody can see it, so only the screen dims (EyesClosedLight). An eyes-open dwell fills.
 // selection  { cell, state: "armed" | "picked", tag? }
 // skin       "glass" (liquid-glass cards) or "cards" (flat white cards); see overlay.css
-export function GazeGrid({ cols, rows, tiles, visible, looking = -1, progress = 0, selection, accent, skin = "glass" }) {
+export function GazeGrid({ cols, rows, tiles, visible, looking = -1, progress = 0, closed = false, selection, accent, skin = "glass" }) {
+  const fill = closed ? 0 : progress;
   const count = cols * rows;
   return (
     <div
@@ -32,9 +35,9 @@ export function GazeGrid({ cols, rows, tiles, visible, looking = -1, progress = 
             variant={t.variant}
             h={edge(i % cols, cols)}
             v={edge(Math.floor(i / cols), rows)}
-            state={tileState(i, looking, progress, selection)}
+            state={tileState(i, looking, fill, selection)}
             tag={selection?.cell === i ? selection.tag : undefined}
-            progress={i === looking ? progress : 0}
+            progress={i === looking ? fill : 0}
           />
         );
       })}

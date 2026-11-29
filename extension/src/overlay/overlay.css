@@ -149,7 +149,7 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ── Distance tuner ───────────────────────────────────────────────────────────────────── */
-.tuner { position: fixed; left: 16px; bottom: 16px; width: 240px; padding: 12px 14px; border-radius: var(--radius-md); }
+.tuner { position: fixed; left: 50%; top: 14px; translate: -50% 0; width: 240px; padding: 12px 14px; border-radius: var(--radius-md); }
 .tuner .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .tuner .lbl { font-size: 14px; font-weight: 500; color: var(--text); }
 .tuner[data-ok] .lbl { color: var(--ok); }
