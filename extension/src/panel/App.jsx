@@ -10,6 +10,7 @@ import { Field, Icon, Segmented, GridGlyph, DistanceMeter } from "./ui.jsx";
 import { flowFor } from "../lib/flows.js";
 import { Onboarding, DEMO_SITES } from "./Onboarding.jsx";
 import { Settings } from "./Settings.jsx";
+import { useNewBuild, updateNow } from "../lib/live.js";
 
 export default function App() {
   const [s, update] = useSettings();
@@ -36,6 +37,11 @@ function Main({ s, update }) {
   const [calibrating, setCalibrating] = useState(false);
   const calibratingRef = useRef(false);
   const [calResult, setCalResult] = useState(null);
+  const [calProgress, setCalProgress] = useState(0);
+  // Onboarding practice: its own tiles on the page, and its own handler for a long blink.
+  const [practice, setPracticeState] = useState(null); // { grid, labels, onPick }
+  const practiceRef = useRef(null);
+  const setPractice = useCallback((p) => { practiceRef.current = p; setPracticeState(p); }, []);
   const [calError, setCalError] = useState(null);
   const [camError, setCamError] = useState(null);
   const [testHits, setTestHits] = useState(0);
@@ -66,6 +72,7 @@ function Main({ s, update }) {
 
   const onSelect = useCallback((q) => {
     if (calibratingRef.current) return;
+    if (practiceRef.current) { practiceRef.current.onPick(q); return; }
     const g = sRef.current.grid;
     const c = confirmRef.current;
     if (c?.options) { const o = c.options[q]; if (o) c.resolve(o); return; }
@@ -81,12 +88,12 @@ function Main({ s, update }) {
     }
     const a = actionsRef.current[q];
     if (modeRef.current === "test") {
-      toPage("select", { cell: q }); setTestHits((h) => h + 1);
+      toPage("select", { cell: q, tag: "Selected" }); setTestHits((h) => h + 1);
       speak(a?.title || `Cell ${q + 1}`);
       return;
     }
     if (modeRef.current !== "control" || !a) return;
-    if (a.keys) { toPage("select", { cell: q }); runActionRef.current(a, q); return; } // game keys fire on one blink
+    if (a.keys) { toPage("select", { cell: q, tag: "Pressed" }); runActionRef.current(a, q); return; } // game keys fire on one blink
     if (armedRef.current === q) {
       setArmed(null); toPage("select", { cell: q });
       runActionRef.current(a, q);
@@ -107,7 +114,8 @@ function Main({ s, update }) {
     smoothing: { deadzonePx: (22 * innerWidth) / Math.max(320, pageW) },
   });
   const gazeRef = useRef(gaze); gazeRef.current = gaze;
-  useEffect(() => { if (gaze.grid !== s.grid) gaze.setGrid(s.grid); }, [s.grid]); // eslint-disable-line
+  // Practice uses its own 2 × 2, so the tracker splits the screen the same way while it runs.
+  useEffect(() => { const g = practice?.grid ?? s.grid; if (gaze.grid !== g) gaze.setGrid(g); }, [s.grid, practice?.grid]); // eslint-disable-line
 
   // ---- tab tracking ----------------------------------------------------------------------------
   const tabRef = useRef(null);
@@ -145,11 +153,12 @@ function Main({ s, update }) {
   // ---- overlay sync ----------------------------------------------------------------------------
   const running = run?.status === "running";
   runningRef.current = running;
-  const gridVisible = gaze.calibrated && !calibrating && (confirmQ ? true : !running && mode !== "off" && !menuHidden);
+  const gridVisible = gaze.calibrated && !calibrating && (confirmQ || practice ? true : !running && mode !== "off" && !menuHidden);
   useEffect(() => {
     if (!pageOk) return;
+    if (practice) { toPage("grid", { visible: gridVisible, grid: practice.grid, labels: practice.labels, mode: "practice" }); return; }
     toPage("grid", { visible: gridVisible, grid: s.grid, labels: confirmQ?.options ? confirmQ.options.map((o, i) => ({ emoji: String(i + 1), title: o, detail: confirmQ.question })) : actions, mode: confirmQ ? (confirmQ.options ? "choose" : "confirm") : mode, confirmText: confirmQ?.question });
-  }, [gridVisible, s.grid, actions, mode, confirmQ, tab?.id, pageOk, hello]);
+  }, [gridVisible, s.grid, actions, mode, confirmQ, practice, tab?.id, pageOk, hello]);
   useEffect(() => {
     if (!pageOk || !gaze.calibrated || calibrating) return;
     toPage("gaze", gaze.gaze ? { x: gaze.gaze.x, y: gaze.gaze.y, cell: gaze.quadrant, blink: gaze.blinkProgress } : { x: null });
@@ -198,13 +207,13 @@ function Main({ s, update }) {
   const calibrate = useCallback(async () => {
     setCalError(null);
     const t = await activeTab();
-    if (!t || !isScriptable(t.url)) { setCalError("Open a website first: calibration runs on the page."); return; }
+    if (!t || !isScriptable(t.url)) { setCalError("Open a website first: calibration runs on the page."); return { error: "no-page" }; }
     const p = await ensureOverlay(t.id).catch(() => null);
-    if (!p) { setCalError("Can't draw on this page. Try another site."); return; }
+    if (!p) { setCalError("Can't draw on this page. Try another site."); return { error: "no-page" }; }
     setPageW(p.w);
     const g = gazeRef.current;
-    if (g.status === "idle" || g.status === "error") { if (!(await startCamera())) return; }
-    calibratingRef.current = true; setCalibrating(true);
+    if (g.status === "idle" || g.status === "error") { if (!(await startCamera())) return { error: "camera" }; }
+    calibratingRef.current = true; setCalibrating(true); setCalProgress(0); setCalResult(null);
     const caption = (text) => toPage("cal:caption", { text }, t.id);
     try {
       toPage("grid", { visible: false }, t.id);
@@ -216,14 +225,18 @@ function Main({ s, update }) {
       const said = { trace: false, validate: false };
       const r = await gazeRef.current.calibrate((target, phase, info) => {
         toPage("cal:show", { target, phase, info }, t.id);
+        const k = info?.steps ? Math.min(1, ((info.step || 0) + (phase === "capture" ? 0.5 : phase === "trace" || phase === "travel" ? 0.9 : 0)) / info.steps) : 0;
+        setCalProgress((p) => Math.max(p, phase === "fitting" ? 0.97 : phase.startsWith("validate") ? Math.max(0.82, p + 0.02) : k * 0.8));
         if (phase === "trace" && !said.trace) { said.trace = true; caption("Follow the dot as it glides"); speak("Now follow it as it glides."); setTimeout(() => caption(""), 2500); }
         if (phase.startsWith("validate") && !said.validate) { said.validate = true; caption("Quick check: look at each black dot"); speak("Nearly done. Look at each black dot."); }
       });
-      setCalResult(r);
-      speak(r.quality === "poor" ? `Calibration was shaky: ${r.hits} of ${r.total} checks. You may want to recalibrate.` : `Calibration ${r.quality}. ${r.hits} of ${r.total} checks landed.`);
+      setCalProgress(1); setCalResult(r);
+      if (sRef.current.onboarded) speak(r.quality === "poor" ? "That was hard to follow. You may want to calibrate again." : "Calibrated.");
+      return r;
     } catch (e) {
       setCalError(e.message || String(e));
-      speak("Calibration didn't finish. Let's try again.");
+      if (sRef.current.onboarded) speak("Calibration didn't finish. Let's try again.");
+      return { error: /face/i.test(e.message) ? "face" : "other" };
     } finally {
       toPage("cal:end", {}, t.id);
       calibratingRef.current = false; setCalibrating(false);
@@ -295,7 +308,7 @@ function Main({ s, update }) {
     if (action.keys) { // game control: press the keys right now, no agent
       const t = await activeTab();
       if (!t || !isScriptable(t.url)) return;
-      if (idx >= 0) toPage("select", { cell: idx });
+      if (idx >= 0) toPage("select", { cell: idx, tag: "Pressed" });
       try { await pressKeys(t.id, action.keys, action.hold); } catch (e) { setToast(`Couldn't press ${action.keys[0]}: ${e.message}`); }
       return;
     }
@@ -426,7 +439,17 @@ function Main({ s, update }) {
 
   const openSite = (url) => chrome.tabs.update(tabRef.current?.id, { url });
   const runCard = run ? <RunCard run={run} confirmQ={confirmQ} onStop={stop} onClose={() => setRun(null)} gazeOn={gaze.calibrated} /> : null;
-  const ctl = { runAction, runCard, running, pageOk, calibrate, calibrating, calResult, calError, camError, startCamera, setMode, testHits, actions, openSite };
+  const holdTour = useRef(false); // setup saved itself but its "All set" screen is still showing
+  const ctl = { runAction, runCard, running, pageOk, calibrate, calibrating, calResult, calError, calProgress, camError, startCamera, setMode, setPractice, testHits, actions, openSite, holdTour: () => { holdTour.current = true; } };
+
+  // Setup saves onboarded: true as soon as the practice pick lands (so closing the panel on the
+  // last screen is fine), but its "All set" screen stays until Done. Any other change of
+  // onboarded (Settings, another window) opens or closes setup straight away.
+  const newBuild = useNewBuild();
+  const [tour, setTour] = useState(!s.onboarded);
+  useEffect(() => {
+    if (!s.onboarded) { holdTour.current = false; setTour(true); } else if (!holdTour.current) setTour(false);
+  }, [s.onboarded]);
 
   // ---- render ----------------------------------------------------------------------------------
   const gazeChip = gaze.status === "loading" ? ["live", `Loading ${gaze.progress}`]
@@ -440,9 +463,15 @@ function Main({ s, update }) {
     <>
       <Field />
       <div className="app">
+        {newBuild && !running && !calibrating && (
+          <div className="update-bar" role="status">
+            <span>A new version of Glance is ready.</span>
+            <button className="btn small primary" onClick={updateNow}>Update now</button>
+          </div>
+        )}
         <header className="bar glass">
           <span className="brand"><img src="icons/glance.svg" alt="" />Glance</span>
-          <span className={`chip ${gazeChip[0]}`}><span className="led" />{gazeChip[1]}</span>
+          {!tour && <span className={`chip ${gazeChip[0]}`}><span className="led" />{gazeChip[1]}</span>}
           <span className="sp" />
           <button className={`icon-btn ${s.muted ? "" : "on"}`} onClick={() => { if (!s.muted) stopSpeaking(); update({ muted: !s.muted }); }} aria-pressed={!s.muted} aria-label={s.muted ? "Unmute voice" : "Mute voice"} title={s.muted ? "Voice off" : "Voice on (Voxtral)"}>
             <Icon name={s.muted ? "muted" : "speaker"} />
@@ -450,8 +479,8 @@ function Main({ s, update }) {
           <button className="icon-btn" onClick={() => setShowSettings(true)} aria-label="Settings"><Icon name="gear" /></button>
         </header>
 
-        {!s.onboarded ? (
-          <Onboarding s={s} update={update} gaze={gaze} ctl={ctl} />
+        {tour ? (
+          <Onboarding s={s} update={update} gaze={gaze} ctl={ctl} onClose={() => { holdTour.current = false; setTour(false); }} />
         ) : (
           <>
             <section className="glass card" aria-label="Eye tracking">

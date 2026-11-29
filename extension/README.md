@@ -8,6 +8,21 @@ The [root README](../README.md) tells the story and documents the design languag
 |:--|:--|:--|
 | ![The 3x3 grid over a page, with the looked-at tile lifted](docs/screenshots/page-grid.png) | ![The calibration dot gliding along its route](docs/screenshots/calibration.png) | <img src="docs/screenshots/side-panel.png" width="260" alt="The side panel with Holo's actions and a run waiting for Yes or No"> |
 
+## Run it from the repo (updates itself)
+
+For the team. Set it up once, and every change pushed to the branch reaches your Chrome without zip files.
+
+1. Clone the repo, then in `extension/` run `npm install`.
+2. **Keys, once.** Copy `src/lib/keys.local.example.js` to `src/lib/keys.local.js` and paste your H Company and Mistral keys. The file is gitignored. The build puts the keys into `dist/` on your computer only, so you never type them into Settings.
+3. **Start the updater** and leave it running in a terminal: `npm run live`. It builds now, then checks for new commits every minute. When there are some, it pulls them and rebuilds. Editing your keys file also triggers a rebuild.
+4. **In Chrome, once:** open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `extension/dist`.
+
+After a rebuild, Glance reloads itself the next time its side panel is closed. If the panel is open, a black bar offers **Update now**. It never reloads on its own while you use it, because a reload switches the camera off and loses the calibration. If you have local edits, the updater says so and skips pulling.
+
+`npm run pack` refuses to run while `keys.local.js` exists, so your keys can't end up in the committed release zip. For a private zip with your keys, run `PACK_OUT=release/local npm run pack` (that folder is gitignored).
+
+**Try it without the extension.** `npm run build:sim`, then serve `dist/` (for example `cd dist && python3 -m http.server 5300 --bind 127.0.0.1`; the build holds your keys, so keep it off the network) and open `/sim/` for the full setup and panel, or `/sim/look/` for the tiles. The mouse is your gaze, and Space or Enter is a long blink.
+
 ## Install (no build needed)
 
 1. Download [`release/glance.zip`](release/glance.zip) and unzip it.

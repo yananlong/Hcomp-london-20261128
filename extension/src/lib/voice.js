@@ -53,9 +53,9 @@ export function cue(kind) {
     notes.forEach((f, i) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
-      const t = ctx.currentTime + i * 0.11;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-      o.start(t); o.stop(t + 0.12);
+      const t = ctx.currentTime + i * 0.07;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+      o.start(t); o.stop(t + 0.1);
     });
     setTimeout(() => ctx.close().catch(() => {}), 600);
   } catch { /* no audio */ }
