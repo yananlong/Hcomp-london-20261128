@@ -20,13 +20,13 @@ Built at the H Company hackathon in London on 28 November 2026.
 
 ## Why we built it
 
-**The problem.** More than 5,000 people in the UK live with motor neurone disease at any one time. Over 80% of them have changes to their speech and some lose it completely. MND takes away movement but it does not affect sight ([MND Association](https://www.mndassociation.org/sites/default/files/public/2026-02/MND%20Association%20guide%20for%20journalists%202026.pdf)). So the eyes are often the last reliable way to act. Yet booking a room or sending a message online takes many precise clicks and keystrokes. Without hands or voice that is slow and tedious and frustrating, or it needs someone else to do it.
+**The problem.** Many people live with severe motor and speech impairments but keep voluntary control of their eye movements and blinking. For them the eyes are often the most dependable way to interact with a computer. Most of the web assumes a mouse, a keyboard or a voice. Booking a room or sending a message takes many precise inputs, so these everyday tasks become slow and tiring, or depend on someone else.
 
 **Our approach.** We turn the webcam a laptop already has into an eye tracker that runs inside the browser. Webcam gaze is coarse so we never ask the eyes to point. The page gets four or nine big tiles and a long blink picks one. H Company's Holo reads the page and suggests what you can do there. When you pick a tile Holo does the work with real clicks and typing. It asks short questions when it needs details and it always asks before it books or buys or sends.
 
 **The result.** Glance is a working Chrome extension. You calibrate once in about 40 seconds. After that a hotel search in Lisbon is a few looks and blinks. You answer the questions Holo asks about dates and guests and budget, you watch every step, and you say Yes or No before anything final.
 
-**The impact.** People who can only move their eyes get access to the websites they already use. Tasks that used to be slow and tiring become quick, and they can do them on their own laptop without waiting for specialist equipment.
+**The impact.** Glance gives people with limited hand function and speech independent access to the websites they already use. It runs on a standard laptop webcam, with no specialist eye-tracking hardware.
 
 ---
 
@@ -382,7 +382,8 @@ npm run pack      # build + release/glance.zip and a signed release/glance.crx
 
 ## Limits
 
-- We have not yet tested Glance with people who live with MND.
+- Glance is designed for people with reliable control of eye movement and blinking. We have not yet evaluated it with patients or clinical users.
+- People with restricted eye movement, for example vertical movement only, or unreliable blink control would need other selection methods, such as dwell selection or a single switch.
 - Webcam gaze is coarse. Glance picks between 4 or 9 regions and cannot point at a single link.
 - If you move your head or the window a lot you need to recalibrate. Calibration is lost when the side panel closes because the camera stops with it.
 - It works on websites only and not on the rest of the computer. Chrome's own pages and the Web Store cannot be scripted.
