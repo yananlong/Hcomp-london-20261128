@@ -76,12 +76,73 @@ const car = {
   }),
 };
 
-export const FLOWS = { hotel, flight, car };
+const shop = {
+  questions: [
+    { key: "what", question: "What do you want to buy?", options: opt("Headphones", "Running shoes", "A phone case", "A birthday gift") },
+    { key: "budget", question: "What is your budget?", options: opt("Under £25", "£25 to £75", "£75 to £200", "No limit") },
+    { key: "pref", question: "What matters most?", options: opt("Best reviewed", "Lowest price", "Fastest delivery") },
+    { key: "end", question: "How far should I go?", options: opt("Add to basket", "Go as far as checkout", "Just show me options") },
+  ],
+  build: (a) => ({
+    task: `On this shop, find: ${a.what}. Budget: ${a.budget}. Priority: ${a.pref}. Work through the steps in order. When results show, read the top 2-4 and ask which one to open. Goal: ${a.end}. If the goal is checkout: add the chosen item to the basket, open the basket, press Checkout / Proceed to checkout (choose guest checkout if offered), and keep going until the page asks for card details or shows a final Place order / Pay button. Never enter card details or passwords and never press the final pay button; tell me what the checkout page shows (items, delivery, total).`,
+    steps: [
+      "Search for the product",
+      `Filter: ${a.budget}`,
+      `Sort by ${a.pref}`,
+      "Ask which product to open",
+      "Pick options and add to basket",
+      "Open the basket",
+      "Press Checkout and continue to payment",
+      "Stop before payment details",
+    ],
+  }),
+};
+
+const youtube = {
+  questions: [
+    { key: "what", question: "What do you want to watch?", options: opt("Music", "A tutorial", "News", "Something funny") },
+    { key: "len", question: "How long?", options: opt("Under 5 minutes", "5 to 20 minutes", "Over 20 minutes", "Any length") },
+    { key: "sort", question: "Which should I prefer?", options: opt("Most popular", "Newest", "Best matching") },
+    { key: "act", question: "Then what?", options: opt("Just play it", "Read me what it is about", "Show me the top 3 to choose from") },
+  ],
+  build: (a) => ({
+    task: `On YouTube, find: ${a.what}. Length: ${a.len}. Prefer: ${a.sort}. Search, apply the Upload date / Duration / Sort filters as needed, then: ${a.act}. If the choice is "Show me the top 3", read the top three titles and ask which to open.`,
+    steps: ["Search for the topic", `Filter length: ${a.len}`, `Sort: ${a.sort}`, "Open a video or ask which", "Play it"],
+  }),
+};
+const reddit = {
+  questions: [
+    { key: "what", question: "What do you want to find?", options: opt("Advice", "News", "Memes", "Reviews") },
+    { key: "where", question: "Where?", options: opt("All of Reddit", "A specific subreddit", "My home feed") },
+    { key: "sort", question: "Which posts first?", options: opt("Top this week", "Newest", "Most discussed") },
+    { key: "act", question: "Then what?", options: opt("Summarise the best thread", "Read me the top 3", "Just open the best one") },
+  ],
+  build: (a) => ({
+    task: `On Reddit, find: ${a.what}. Where: ${a.where} (ask which subreddit if needed). Sort: ${a.sort}. Then: ${a.act}. Never post, vote or comment without asking me first.`,
+    steps: ["Search for the topic", `Sort: ${a.sort}`, "Open the best thread", "Read it and report back"],
+  }),
+};
+const maps = {
+  questions: [
+    { key: "to", question: "Where do you want to go?", options: opt("Nearest station", "Nearest supermarket", "Nearest pharmacy", "Home") },
+    { key: "from", question: "Where from?", options: opt("My location", "Central London", "Heathrow Airport") },
+    { key: "mode", question: "How are you travelling?", options: opt("Driving", "Walking", "Public transport", "Cycling") },
+    { key: "when", question: "When do you leave?", options: opt("Now", "In an hour", "Tomorrow morning") },
+    { key: "pref", question: "What matters most?", options: opt("Fastest", "Shortest", "Avoid tolls and motorways") },
+  ],
+  build: (a) => ({
+    task: `On Google Maps, get directions to: ${a.to}. Start: ${a.from}. Travel by: ${a.mode}. Leave: ${a.when}. Prefer: ${a.pref}. Open Directions, set the start, end and mode, choose the departure time, apply the preference under Options, then read me the best route's time and distance and ask if I want the steps.`,
+    steps: ["Open Directions", "Set start and destination", `Pick ${a.mode}`, `Set departure: ${a.when}`, "Apply route options", "Read the best route"],
+  }),
+};
+
+export const FLOWS = { hotel, flight, car, shop, youtube, reddit, maps };
 
 /** Which flow, if any, an action belongs to: an explicit `flow` key, or (on booking.com) its title. */
 export function flowFor(action, url) {
   if (action.flow) return FLOWS[action.flow] || null;
   let host = ""; try { host = new URL(url).hostname; } catch { /* not a URL */ }
+  if (/(^|\.)(amazon|ebay|argos|johnlewis|etsy|asos|zalando|walmart|target|bestbuy|currys|tesco|ikea|aliexpress|temu)\./.test(host) && /\b(find|search|buy|shop|product)\b/i.test(`${action.title} ${action.task}`) && !/checkout|basket|cart/i.test(action.title)) return shop;
   if (!/(^|\.)booking\.com$/.test(host)) return null;
   const t = `${action.title} ${action.task}`;
   if (/\bflight|fly\b/i.test(t)) return flight;

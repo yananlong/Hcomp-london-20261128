@@ -3,6 +3,7 @@ import { useGaze } from "react-gaze-tracker";
 import { useSettings } from "../lib/storage.js";
 import { activeTab, ensureOverlay, isScriptable, toPage } from "../lib/page.js";
 import { suggestActions, presetsFor } from "../lib/suggest.js";
+import { pressKeys } from "../lib/game.js";
 import { runAgent } from "../lib/agent.js";
 import { speak, stopSpeaking, record, listen, cue } from "../lib/voice.js";
 import { Field, Icon, Segmented, GridGlyph, DistanceMeter } from "./ui.jsx";
@@ -59,6 +60,7 @@ function Main({ s, update }) {
   const [run, setRun] = useState(null); // { action, idx, events, status, answer }
   const runningRef = useRef(false);
   const abortRef = useRef(null);
+  const stopArm = useRef(0);
   const [confirmQ, setConfirmQ] = useState(null);
   const confirmRef = useRef(null); confirmRef.current = confirmQ;
   const [showSettings, setShowSettings] = useState(false);
@@ -74,11 +76,15 @@ function Main({ s, update }) {
     const c = confirmRef.current;
     if (c?.options) { const o = c.options[q]; if (o) c.resolve(o); return; }
     if (c) {
-      const col = q % g;
-      if (col === 0) c.resolve(true); else if (col === g - 1) c.resolve(false);
+      c.resolve((q % g) * 2 < g); // left half = yes, right half = no, whatever the grid size
       return;
     }
-    if (runningRef.current) { abortRef.current?.abort(); speak("Stopping."); return; }
+    if (runningRef.current) { // a stray blink must not kill a run: stop needs two long blinks within 3 s
+      const now = Date.now();
+      if (now - stopArm.current < 3000) { stopArm.current = 0; abortRef.current?.abort(); speak("Stopping."); }
+      else { stopArm.current = now; setToast("Long-blink again within 3 seconds to stop."); }
+      return;
+    }
     const a = actionsRef.current[q];
     if (modeRef.current === "test") {
       toPage("select", { cell: q, tag: "Selected" }); setTestHits((h) => h + 1);
@@ -86,6 +92,7 @@ function Main({ s, update }) {
       return;
     }
     if (modeRef.current !== "control" || !a) return;
+    if (a.keys) { toPage("select", { cell: q }); runActionRef.current(a, q); return; } // game keys fire on one blink
     if (armedRef.current === q) {
       setArmed(null); toPage("select", { cell: q });
       runActionRef.current(a, q);
@@ -113,7 +120,7 @@ function Main({ s, update }) {
   const refreshTab = useCallback(async () => {
     const t = await activeTab();
     if (tabRef.current && t && tabRef.current.id !== t.id) toPage("grid", { visible: false }, tabRef.current.id);
-    tabRef.current = t; setTab(t ? { id: t.id, url: t.url, title: t.title, windowId: t.windowId } : null);
+    tabRef.current = t; setTab((p) => (t ? (p && p.id === t.id && p.url === t.url && p.title === t.title ? p : { id: t.id, url: t.url, title: t.title, windowId: t.windowId }) : null));
     if (t && isScriptable(t.url)) {
       const p = await ensureOverlay(t.id).catch(() => null);
       if (p?.w) setPageW(p.w);
@@ -235,28 +242,37 @@ function Main({ s, update }) {
   }, [startCamera]);
 
   // ---- suggestions -----------------------------------------------------------------------------
+  // Suggestions are cached per page (origin + path, ignoring #hash / ?query churn), failures included,
+  // so nothing refetches in a loop. Only a new page, a grid-size change, or the refresh button asks again.
+  const pageKey = (u) => { try { const x = new URL(u); return x.origin + x.pathname; } catch { return u || ""; } };
+  const inflight = useRef("");
   const refreshActions = useCallback(async (force = false) => {
     const t = tabRef.current;
     if (!t || !isScriptable(t.url)) { setActions(presetsFor("", n)); setSuggest({ loading: false, source: "presets", error: null }); return; }
-    const key = `${n}|${t.url}`;
-    if (!force && cache.current.has(key)) { const c = cache.current.get(key); setActions(c.actions); setSuggest({ loading: false, source: c.source, error: null }); return; }
+    const key = `${n}|${pageKey(t.url)}`;
+    if (!force && cache.current.has(key)) { const c = cache.current.get(key); setActions(c.actions); setSuggest({ loading: false, source: c.source, error: c.error || null }); return; }
+    if (inflight.current === key) return;
+    inflight.current = key;
     setActions(presetsFor(t.url, n));
     setSuggest({ loading: !!sRef.current.hKey, source: "presets", error: null });
     try {
       const r = await suggestActions({ tab: t, n, settings: sRef.current });
-      if (tabRef.current?.url !== t.url) return; // navigated meanwhile
+      cache.current.set(key, r);
+      if (pageKey(tabRef.current?.url) !== pageKey(t.url)) return; // navigated meanwhile
       setActions(r.actions);
       setSuggest({ loading: false, source: r.source, error: r.error || null });
-      if (r.source === "holo") cache.current.set(key, r);
     } catch (e) {
+      cache.current.set(key, { actions: presetsFor(t.url, n), source: "presets", error: e.message });
       setSuggest({ loading: false, source: "presets", error: e.message });
-    }
+    } finally { inflight.current = ""; }
   }, [n]);
+  const shownKey = tab?.url ? pageKey(tab.url) : "";
   useEffect(() => {
-    if (running || !s.onboarded) { if (!s.onboarded) setActions(presetsFor(tab?.url || "", n)); return; }
-    const id = setTimeout(() => refreshActions(false), 600);
+    if (!s.onboarded) { setActions(presetsFor(tab?.url || "", n)); return; }
+    if (running) return; // never touch the menu mid-run
+    const id = setTimeout(() => refreshActions(false), 1200);
     return () => clearTimeout(id);
-  }, [tab?.url, n, s.onboarded, running, refreshActions]); // eslint-disable-line
+  }, [shownKey, n, s.onboarded, running, refreshActions]); // eslint-disable-line
 
   // ---- run an action ---------------------------------------------------------------------------
   const push = useCallback((item) => setRun((r) => (r ? { ...r, thread: [...r.thread, item] } : r)), []);
@@ -287,6 +303,13 @@ function Main({ s, update }) {
   }), [push]);
 
   const runAction = useCallback(async (action, idx = -1) => {
+    if (action.keys) { // game control: press the keys right now, no agent
+      const t = await activeTab();
+      if (!t || !isScriptable(t.url)) return;
+      if (idx >= 0) toPage("select", { cell: idx });
+      try { await pressKeys(t.id, action.keys, action.hold); } catch (e) { setToast(`Couldn't press ${action.keys[0]}: ${e.message}`); }
+      return;
+    }
     if (runningRef.current) return;
     const t = await activeTab();
     if (!t || !isScriptable(t.url)) { setToast("Open a website first."); return; }
@@ -573,7 +596,7 @@ function RunCard({ run, confirmQ, onStop, onClose, gazeOn }) {
         {running && !confirmQ && <div className="step doing"><span className="ic">…</span><div>{run.waiting ? `Rate limited, retrying in ${run.waiting}s` : "Holo is looking at the page…"}</div></div>}
       </div>
       {confirmQ && <Composer q={confirmQ} gazeOn={gazeOn} />}
-      {running && gazeOn && !confirmQ && <p className="muted" style={{ marginTop: 8 }}>Long-blink to stop.</p>}
+      {running && gazeOn && !confirmQ && <p className="muted" style={{ marginTop: 8 }}>Long-blink twice to stop.</p>}
     </section>
   );
 }

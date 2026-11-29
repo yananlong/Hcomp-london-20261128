@@ -5,6 +5,9 @@ import { FaceLandmarker, FilesetResolver, DrawingUtils, FaceLandmarkerResult } f
 export default class FaceLandmarkerClient {
   private faceLandmarker: any;
 
+  // The person we track: their nose position in the last frame. Other faces are ignored.
+  private lock: { x: number; y: number; t: number } | null = null;
+
   constructor() {
   }
 
@@ -23,7 +26,7 @@ export default class FaceLandmarkerClient {
       outputFaceBlendshapes: true,
       outputFacialTransformationMatrixes: true,
       runningMode: "IMAGE",
-      numFaces: 1,
+      numFaces: 3, // look at up to 3, but track only one person (see processFrame)
     });
   }
 
@@ -35,6 +38,30 @@ export default class FaceLandmarkerClient {
 
     let result: FaceLandmarkerResult;
     result = await this.faceLandmarker.detect(frame);
-    return result;
+    return this.keepOnePerson(result);
+  }
+
+  /** Keep only one face: the one nearest the tracked person; if none is locked (or they left for >1.5s), the biggest. */
+  private keepOnePerson(result: FaceLandmarkerResult): FaceLandmarkerResult {
+    const faces = result?.faceLandmarks ?? [];
+    if (faces.length === 0) return result;
+    const now = performance.now();
+    const nose = (f: any[]) => ({ x: f[1].x, y: f[1].y });
+    const size = (f: any[]) => Math.hypot(f[234].x - f[454].x, f[234].y - f[454].y); // cheek to cheek
+    let pick = 0;
+    if (this.lock && now - this.lock.t < 1500) {
+      const L = this.lock;
+      let best = Infinity;
+      faces.forEach((f, i) => { const n = nose(f); const d = Math.hypot(n.x - L.x, n.y - L.y); if (d < best) { best = d; pick = i; } });
+      // Someone else far from the locked spot: the person left, so wait (only re-lock after the timeout).
+      if (best > 0.25) return { ...result, faceLandmarks: [], faceBlendshapes: [], facialTransformationMatrixes: [] } as FaceLandmarkerResult;
+    } else {
+      let big = -1;
+      faces.forEach((f, i) => { const z = size(f); if (z > big) { big = z; pick = i; } });
+    }
+    const n = nose(faces[pick]);
+    this.lock = { x: n.x, y: n.y, t: now };
+    const one = <T,>(a: T[] | undefined) => (a && a[pick] !== undefined ? [a[pick]] : []);
+    return { ...result, faceLandmarks: [faces[pick]], faceBlendshapes: one(result.faceBlendshapes), facialTransformationMatrixes: one(result.facialTransformationMatrixes) } as FaceLandmarkerResult;
   }
 }

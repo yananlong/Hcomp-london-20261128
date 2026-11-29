@@ -7,7 +7,7 @@ import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
 const dist = path.join(root, "dist");
-const out = path.join(root, "release");
+const out = path.join(root, process.env.PACK_OUT || "release");
 mkdirSync(out, { recursive: true });
 const { version } = JSON.parse(readFileSync(path.join(dist, "manifest.json"), "utf8"));
 

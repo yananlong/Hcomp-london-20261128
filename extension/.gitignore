@@ -3,3 +3,6 @@ dist/
 key.pem
 public/mediapipe/
 test-results/
+
+src/lib/keys.local.js
+release/local/
