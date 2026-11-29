@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { SIGN_IN } from "../lib/flows.js";
+import { useEffect, useRef, useState } from "react";
 import { PRERENDERED } from "../lib/lines.js";
-import { Say, DistanceMeter, Segmented, GridGlyph } from "./ui.jsx";
+import { toPage } from "../lib/page.js";
+import { speak, cue } from "../lib/voice.js";
 
+// Shown under Actions in the main view when the tab can't be used (new tab, settings page…).
 export const DEMO_SITES = [
   { url: "https://www.booking.com/", label: "🏨 Booking.com" },
   { url: "https://www.chess.com/play/computer", label: "♟️ Chess.com" },
@@ -10,139 +11,246 @@ export const DEMO_SITES = [
   { url: "https://www.encodeclub.com/", label: "📝 Encode Club" },
 ];
 
-const STEPS = ["welcome", "keys", "camera", "calibrate", "test", "demo", "done"];
+// Calibration draws on a web page. If setup starts on a new tab, this calm page opens for it.
+const SETUP_PAGE = "https://en.wikipedia.org/wiki/Eye_tracking";
+
+// Setup, in the spirit of Apple's setup screens: one idea per screen, one primary button,
+// plain words, and no choices that can wait. Once the camera is on, nothing needs a click:
+//
+//   hello → camera → position (auto) → calibrate (auto) → practice (eyes only) → done
+//                                         ↳ retry, only if calibration went badly
+//
+// API keys, grid size and the demo flows are not part of setup. Keys are asked for the first time
+// an agent needs one; grid size lives in the main view.
+const PRACTICE_CELL = 3; // bottom right of a 2 × 2
+const PRACTICE = [
+  { title: "", detail: "", variant: "blank" },
+  { title: "", detail: "", variant: "blank" },
+  { title: "", detail: "", variant: "blank" },
+  { title: "Finish setup", detail: "Look here, then close your eyes" },
+];
 
 const LINES = {
-  welcome: PRERENDERED.welcome,
-  keys: PRERENDERED.keys,
-  camera: "Next, I need your camera. Video never leaves this computer: the eye tracker runs right here in the browser. Sit about an arm's length from the screen with your face in good light. The meter turns green when you're in range.",
-  calibrate: "Now let's calibrate on this page. A black dot will rest in the corners and glide along the edges. Follow it with your eyes and keep your head still. It takes about forty seconds.",
-  test: "Let's test it. Look at any tile on the page and it lights up. To select it, close your eyes for about half a second, then open them.",
-  demo: "Now let's try it for real on Booking.com. Open it, and if you're not signed in I can start a Google sign-in for you. I never type your password: you do that part. Then pick Find a hotel, Book a flight or Rent a car, and answer my questions.",
-  done: "You're all set. Choose four or nine actions. Look at one and do a long blink to pick it, then blink again to start. While an agent works, a long blink stops it.",
+  hello: PRERENDERED.welcome,
+  camera: "Glance needs your camera to see where you look. The video stays on this computer.",
+  position: "Sit about an arm's length from the screen, with light on your face.",
+  calibrate: "Follow the black dot on the page with your eyes. Keep your head still.",
+  retry: "That was hard to follow. Let's try once more.",
+  practice: "Now try it. Look at Finish setup on the page, then close your eyes until the screen flashes.",
+  done: "You're all set.",
 };
 
-export function Onboarding({ s, update, gaze, ctl }) {
-  const [i, setI] = useState(0);
-  const step = STEPS[i];
-  const next = () => setI((v) => Math.min(STEPS.length - 1, v + 1));
-  const back = () => setI((v) => Math.max(0, v - 1));
-  const [keys, setKeys] = useState({ hKey: s.hKey, mistralKey: s.mistralKey });
+export function Onboarding({ s, update, gaze, ctl, onClose }) {
+  const [step, setStep] = useState("hello");
+  const [why, setWhy] = useState(null); // retry reason
+  const [hint, setHint] = useState(null); // practice nudge
+  const primary = useRef(null);
 
-  let line = LINES[step];
-  if (step === "calibrate" && ctl.calResult) {
-    const r = ctl.calResult;
-    line = r.quality === "poor"
-      ? `That was a bit shaky: ${r.hits} of ${r.total} checks landed. Try sitting still and recalibrating, or carry on.`
-      : `Calibration ${r.quality}: ${r.hits} of ${r.total} checks landed. Nice work.`;
-  }
+  // Speak each screen once. The words on screen are the transcript, so there is no second copy.
+  useEffect(() => { if (!s.muted) speak(LINES[step]); }, [step]); // eslint-disable-line
+  // Keyboard and switch users land on the one thing to do.
+  useEffect(() => { primary.current?.focus({ preventScroll: true }); }, [step]);
+
+  const later = () => { ctl.setMode("off"); update({ onboarded: true }); onClose(); };
+
+  const begin = () => {
+    if (!ctl.pageOk) ctl.openSite(SETUP_PAGE);
+    setStep(gaze.status === "tracking" || gaze.status === "ready" ? "position" : "camera");
+  };
+
+  const turnOn = async () => { if (await ctl.startCamera()) setStep("position"); };
+
+  // Position: hold in range for a moment and calibration starts by itself (like Face ID framing).
+  const inRange = gaze.distance.status === "in-range";
+  useEffect(() => {
+    if (step !== "position" || !inRange || !ctl.pageOk) return;
+    const id = setTimeout(() => setStep("calibrate"), 1600);
+    return () => clearTimeout(id);
+  }, [step, inRange, ctl.pageOk]);
+
+  // Calibrate: runs on entry. A good or okay result moves on by itself; a poor one offers a retry.
+  useEffect(() => {
+    if (step !== "calibrate") return;
+    let live = true;
+    ctl.calibrate().then((r) => {
+      if (!live) return;
+      if (!r || r.error || r.quality === "poor") { setWhy(r?.error || "poor"); setStep("retry"); return; }
+      setTimeout(() => live && setStep("practice"), 900);
+    });
+    return () => { live = false; };
+  }, [step]); // eslint-disable-line
+
+  // Practice: the page shows one real target. Picking it with the eyes finishes setup.
+  const pick = useRef(() => {});
+  pick.current = (q) => {
+    if (q !== PRACTICE_CELL) { setHint("That one is empty. Look at Finish setup, bottom right."); cue("tick"); return; }
+    setHint(null);
+    toPage("select", { cell: q, tag: "Done" });
+    cue("done");
+    update({ onboarded: true });
+    ctl.setMode("control");
+    setTimeout(() => setStep("done"), 650);
+  };
+  useEffect(() => {
+    if (step !== "practice") return;
+    ctl.setPractice({ grid: 2, labels: PRACTICE, onPick: (q) => pick.current(q) });
+    return () => ctl.setPractice(null);
+  }, [step]); // eslint-disable-line
 
   return (
-    <div className="glass card">
-      <div className="steps" aria-label={`Step ${i + 1} of ${STEPS.length}`}>{STEPS.map((x, k) => <i key={x} className={k <= i ? "on" : ""} />)}</div>
-
-      {step === "welcome" && (
-        <div className="hero">
-          <div className="orb" />
-          <h1>Browse with your eyes</h1>
-          <p className="lead">Calibrate once, then pick one of 4 or 9 suggested actions with a look and a long blink. H Company's Holo agents do the clicking for you.</p>
-        </div>
-      )}
-
-      {step === "keys" && (
-        <>
-          <h2>Connect the models</h2>
-          <label className="field-label" htmlFor="hk">H Company API key (Holo agents)</label>
-          <input id="hk" className="input" type="password" autoComplete="off" placeholder="from platform.hcompany.ai → API keys" value={keys.hKey} onChange={(e) => setKeys({ ...keys, hKey: e.target.value.trim() })} />
-          <label className="field-label" htmlFor="mk">Mistral API key (Voxtral voice + dictation)</label>
-          <input id="mk" className="input" type="password" autoComplete="off" placeholder="from console.mistral.ai → API keys" value={keys.mistralKey} onChange={(e) => setKeys({ ...keys, mistralKey: e.target.value.trim() })} />
-          <p className="muted">Stored only in this browser profile (chrome.storage.local). Without a Mistral key I stay silent after this screen.</p>
-        </>
+    <section className="ob" data-step={step} aria-live="polite">
+      {step === "hello" && (
+        <Screen
+          art={<img className="ob-mark" src="icons/glance.svg" alt="" />}
+          title="Use the web with your eyes"
+          body="Look at a choice, then close your eyes for a moment to pick it. Setup takes about a minute."
+          action={<button ref={primary} className="btn primary block ob-go" onClick={begin}>Set up</button>}
+          link={<button className="ob-link" onClick={later}>Not now</button>}
+        />
       )}
 
       {step === "camera" && (
-        <>
-          <h2>Turn on eye tracking</h2>
-          <p className="lead">Status: <b>{gaze.status === "loading" ? `loading ${gaze.progress}…` : gaze.status}</b></p>
-          {(gaze.status === "idle" || gaze.status === "error") && <button className="btn primary" onClick={ctl.startCamera}>Turn on camera</button>}
-          {gaze.error && <p className="err">{String(gaze.error.message || gaze.error)}</p>}
-          {ctl.camError && <p className="err">{ctl.camError}</p>}
-          {(gaze.status === "ready" || gaze.status === "tracking") && <DistanceMeter distance={gaze.distance} />}
-        </>
+        <Screen
+          art={<CameraArt />}
+          title="Turn on the camera"
+          body="Glance watches where your eyes point. The video stays on this computer. Nothing is recorded or sent."
+          error={ctl.camError ? "The camera wasn't allowed. Turn on camera and choose Allow in the new tab." : gaze.error ? "The camera didn't start. Check that no other app is using it." : null}
+          action={<button ref={primary} className="btn primary block ob-go" onClick={turnOn} disabled={gaze.status === "loading"}>{gaze.status === "loading" ? "Starting…" : "Turn on camera"}</button>}
+          link={<button className="ob-link" onClick={later}>Set up later</button>}
+        />
+      )}
+
+      {step === "position" && (
+        <Screen
+          art={<FaceArt status={gaze.distance.status} ready={inRange && ctl.pageOk} />}
+          title={{ "no-face": "Looking for your face", "too-close": "Move back a little", "too-far": "Move a little closer", "in-range": "Hold still" }[gaze.distance.status]}
+          body={inRange && !ctl.pageOk ? "Opening a page to calibrate on." : "Sit about an arm's length from the screen, with light on your face."}
+          link={<button className="ob-link" onClick={later}>Set up later</button>}
+        />
       )}
 
       {step === "calibrate" && (
-        <>
-          <h2>Calibrate</h2>
-          {!ctl.pageOk && (
-            <>
-              <p className="lead">Calibration runs on a web page. Open one to begin:</p>
-              <div className="quickgo">{DEMO_SITES.map((d) => <button key={d.url} className="btn small" onClick={() => ctl.openSite(d.url)}>{d.label}</button>)}</div>
-            </>
-          )}
-          {ctl.pageOk && !ctl.calibrating && (
-            <div className="row">
-              <button className="btn primary" onClick={ctl.calibrate}>{ctl.calResult ? "Recalibrate" : "Start calibration"}</button>
-              {ctl.calResult && <span className={`chip ${ctl.calResult.quality === "poor" ? "warn" : "ok"}`}><span className="led" />{ctl.calResult.hits}/{ctl.calResult.total} · {ctl.calResult.quality}</span>}
-            </div>
-          )}
-          {ctl.calibrating && <p className="lead"><span className="chip live"><span className="led" />Calibrating</span> Follow the dot on the page…</p>}
-          {ctl.calError && <p className="err">{ctl.calError}</p>}
-        </>
+        <Screen
+          art={<Ring value={ctl.calProgress} done={ctl.calProgress >= 1} />}
+          title={ctl.calProgress >= 1 ? "Calibrated" : "Follow the dot"}
+          body={ctl.calProgress >= 1 ? "Glance knows where you're looking." : "Watch the black dot on the page as it moves. Keep your head still."}
+        />
       )}
 
-      {step === "test" && (
-        <>
-          <h2>Test it</h2>
-          <p className="lead">Looking at: <b>{gaze.quadrant == null ? "–" : ctl.actions[gaze.quadrant]?.title ?? `cell ${gaze.quadrant + 1}`}</b></p>
-          <div className="row" style={{ marginBottom: 6 }}>
-            <Segmented label="Grid size" value={s.grid} onChange={(g) => update({ grid: g })} options={[{ value: 2, label: <><GridGlyph n={2} /> 4</> }, { value: 3, label: <><GridGlyph n={3} /> 9</> }]} />
-            <span className="muted">Selections: <b>{ctl.testHits}</b></span>
-          </div>
-          {!gaze.calibrated && <p className="err">Not calibrated yet. Go back a step.</p>}
-        </>
+      {step === "retry" && (
+        <Screen
+          art={<Ring value={0} />}
+          title="Let's try that again"
+          body={why === "face" ? "Glance lost sight of your face. Check the light and sit facing the screen."
+            : why === "no-page" ? "This page can't show the dot. Glance will open another one."
+            : why === "camera" ? "The camera isn't on yet."
+            : "Your eyes were hard to follow. Sit still and watch the dot, not the page."}
+          action={<button ref={primary} className="btn primary block ob-go" onClick={() => { if (why === "no-page") ctl.openSite(SETUP_PAGE); setStep(why === "camera" ? "camera" : "position"); }}>Try again</button>}
+          link={why === "poor" ? <button className="ob-link" onClick={() => setStep("practice")}>Continue anyway</button> : <button className="ob-link" onClick={later}>Set up later</button>}
+        />
       )}
 
-      {step === "demo" && (
-        <>
-          <h2>Try it on Booking.com</h2>
-          <p className="lead">Open Booking.com, sign in if you aren't already, then run a booking. I'll ask you each detail one by one, and stop before any payment.</p>
-          <div className="row" style={{ marginBottom: 8 }}>
-            <button className="btn primary" onClick={() => ctl.openSite("https://www.booking.com/")}>Open Booking.com</button>
-            <button className="btn" disabled={!ctl.pageOk || ctl.running} onClick={() => ctl.runAction(SIGN_IN)}>Sign in with Google</button>
-          </div>
-          <p className="muted">Sign-in opens Booking.com's Google button and lets you choose your account. Passwords and codes are always typed by you, never by the agent.</p>
-          {!s.hKey && <p className="err">Add your H Company key in Settings (⚙) to run the agent.</p>}
-          {ctl.runCard}
-          <div className="quickgo" style={{ marginTop: 8 }}>
-            {ctl.actions.filter((a) => a.flow).map((a) => <button key={a.title} className="btn small" disabled={ctl.running} onClick={() => ctl.runAction(a)}>{a.emoji} {a.title}</button>)}
-          </div>
-        </>
+      {step === "practice" && (
+        <Screen
+          art={<PracticeArt looking={gaze.quadrant} progress={gaze.blinkProgress} />}
+          title="Now try it"
+          body={hint || "Look at Finish setup on the page. Then close your eyes until the screen flashes."}
+          note="No clicking from here on. Your eyes do it."
+        />
       )}
 
       {step === "done" && (
-        <div className="hero">
-          <div className="orb" />
-          <h1>You're ready</h1>
-          <p className="lead">Look and long-blink to pick, blink again to go. Long-blink while an agent runs to stop it.</p>
-        </div>
+        <Screen
+          art={<DoneArt />}
+          title="You're all set"
+          body="Your actions are on the page now. Three things to remember:"
+          extra={
+            <ul className="ob-tips">
+              <li><b>Look, then close your eyes</b><span>Picks a choice. Do it again to start it.</span></li>
+              <li><b>Blink twice</b><span>Shows or hides the choices.</span></li>
+              <li><b>Blink three times</b><span>Say what you want instead.</span></li>
+            </ul>
+          }
+          action={<button ref={primary} className="btn primary block ob-go" onClick={onClose}>Done</button>}
+        />
       )}
+    </section>
+  );
+}
 
-      <Say text={line} muted={s.muted} />
+function Screen({ art, title, body, note, error, extra, action, link }) {
+  return (
+    <>
+      <div className="ob-art" aria-hidden="true">{art}</div>
+      <h1 className="ob-title">{title}</h1>
+      <p className="ob-body">{body}</p>
+      {extra}
+      {error && <p className="ob-error" role="alert">{error}</p>}
+      {note && <p className="ob-note">{note}</p>}
+      <div className="ob-foot">{action}{link}</div>
+    </>
+  );
+}
 
-      <div className="row" style={{ justifyContent: "space-between", marginTop: 6 }}>
-        {i > 0 ? <button className="btn small" onClick={back}>Back</button> : <span />}
-        <div className="row">
-          {step !== "done" && step !== "welcome" && <button className="btn small" onClick={next}>Skip</button>}
-          {step === "welcome" && <button className="btn primary" onClick={next}>Get started</button>}
-          {step === "keys" && <button className="btn primary" onClick={async () => { await update(keys); next(); }}>Continue</button>}
-          {step === "camera" && <button className="btn primary" disabled={gaze.distance.status === "no-face"} onClick={next}>Continue</button>}
-          {step === "calibrate" && <button className="btn primary" disabled={!ctl.calResult || ctl.calibrating} onClick={() => { ctl.setMode("test"); next(); }}>Continue</button>}
-          {step === "test" && <button className="btn primary" onClick={next}>Looks good</button>}
-          {step === "demo" && <button className="btn primary" disabled={ctl.running} onClick={next}>Continue</button>}
-          {step === "done" && <button className="btn primary" onClick={() => { ctl.setMode(gaze.calibrated ? "control" : "off"); update({ onboarded: true }); }}>Start using Glance</button>}
+// ---- pictures: each one shows the state, so the words can stay short --------------------------
+
+function CameraArt() {
+  return (
+    <svg viewBox="0 0 120 120" className="ob-svg">
+      <rect x="18" y="34" width="84" height="56" rx="10" />
+      <circle cx="60" cy="62" r="17" />
+      <circle cx="60" cy="62" r="5" className="fill" />
+      <rect x="44" y="26" width="32" height="10" rx="3" />
+    </svg>
+  );
+}
+
+// The oval grows when you're too close and shrinks when you're too far, like the camera sees it.
+// While you hold in range, the ring fills; when it closes, calibration starts.
+function FaceArt({ status, ready }) {
+  const scale = { "too-close": 1.18, "too-far": 0.78 }[status] || 1;
+  return (
+    <svg viewBox="0 0 160 160" className="ob-svg ob-face" data-status={status}>
+      <circle cx="80" cy="80" r="72" className="track" />
+      <circle cx="80" cy="80" r="72" className="ring" data-on={ready || undefined} pathLength="1" />
+      <g style={{ transform: `scale(${scale})`, transformOrigin: "80px 80px" }} className="head">
+        <ellipse cx="80" cy="78" rx="34" ry="44" />
+        <circle cx="67" cy="72" r="3.5" className="fill" />
+        <circle cx="93" cy="72" r="3.5" className="fill" />
+      </g>
+    </svg>
+  );
+}
+
+function Ring({ value, done }) {
+  return (
+    <svg viewBox="0 0 160 160" className="ob-svg ob-ring">
+      <circle cx="80" cy="80" r="72" className="track" />
+      <circle cx="80" cy="80" r="72" className="ring" pathLength="1" style={{ strokeDashoffset: 1 - value }} />
+      {done ? <path d="M58 82 l15 15 l30 -32" className="tick" /> : <circle cx="80" cy="80" r="9" className="fill dot" />}
+    </svg>
+  );
+}
+
+// A small copy of the page grid: where you're looking, and how far the blink has run.
+function PracticeArt({ looking, progress }) {
+  return (
+    <div className="ob-mini">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="cell" data-target={i === PRACTICE_CELL || undefined} data-looking={looking === i || undefined}>
+          {i === PRACTICE_CELL && <span>Finish setup</span>}
+          {looking === i && progress > 0 && <i style={{ height: `${progress * 100}%` }} />}
         </div>
-      </div>
+      ))}
     </div>
+  );
+}
+
+function DoneArt() {
+  return (
+    <svg viewBox="0 0 160 160" className="ob-svg ob-ring">
+      <circle cx="80" cy="80" r="72" className="ring" pathLength="1" style={{ strokeDashoffset: 0 }} />
+      <path d="M58 82 l15 15 l30 -32" className="tick" />
+    </svg>
   );
 }

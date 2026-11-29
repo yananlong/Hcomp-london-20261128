@@ -1,3 +1,7 @@
+/* Hyperlegible Sans, bundled in public/fonts (SIL Open Font License). Same face as the page overlay. */
+@font-face { font-family: "Hyperlegible Sans"; src: url("/fonts/HyperlegibleSans-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Hyperlegible Sans"; src: url("/fonts/HyperlegibleSans-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Hyperlegible Sans"; src: url("/fonts/HyperlegibleSans-Bold.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
 /* Glance panel — calm utility UI (Taskk / Notion / macOS sidebar language) in the Glance palette.
    Tone separates surfaces, not lines. Selection = a white card that lifts. Colour is a tiny accent only:
    green = yes / done, sand = waiting, red = no / error. Motion is short and eased, never bouncy. */
@@ -173,3 +177,139 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .chip-btn:hover { background: var(--hover); }
 .chip-btn.primary { background: var(--ink); color: #fff; box-shadow: none; }
 .chip-btn:active { transform: scale(.97); }
+
+
+/* ── Geist pass (Vercel / Notion) ───────────────────────────────────────────────────────
+   One white sheet. Sections and tiles share 1px hairlines instead of floating as cards.
+   Selection inverts to black. Corners 6–8px. Geist type, sentence case, no pills. */
+:root {
+  --canvas: #FFFFFF; --panel: #FFFFFF; --card: #FFFFFF; --hover: #F5F5F5; --track: #F2F2F2;
+  --line: #EBEBEB; --line-2: #D4D4D4;
+  --text: #171717; --text-2: #4D4D4D; --text-3: #8F8F8F; --ink: #000000;
+  --pos: #1F9D55; --pos-bg: #EAF7EE; --neu: #A35F00; --neu-bg: #FFF4E0; --neg: #DA2F35; --neg-bg: #FDECEC;
+  --lift: 0 1px 2px rgba(0,0,0,.04); --float: 0 2px 2px rgba(0,0,0,.04), 0 8px 16px -4px rgba(0,0,0,.08);
+  --r-xl: 8px; --r-lg: 8px; --r-md: 6px; --r-sm: 6px;
+}
+body { font-family: "Hyperlegible Sans", system-ui, sans-serif; font-size: 14px; background: #FFFFFF; letter-spacing: -.005em; }
+.app { gap: 0; padding: 0; }
+.glass { border-radius: 0; background: #FFFFFF; box-shadow: none; border-bottom: 1px solid var(--line); }
+.card { padding: 18px 16px; }
+.bar { top: 0; padding: 12px 12px 12px 16px; background: rgba(255,255,255,.96); }
+.brand { font-weight: 600; font-size: 15px; letter-spacing: -.02em; gap: 8px; }
+.brand img { width: 22px; height: 22px; filter: none; }
+.card h3 { font-size: 14px; font-weight: 600; letter-spacing: -.01em; text-transform: none; color: var(--text); }
+.card h2 { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+.muted { font-size: 13px; color: var(--text-3); }
+.icon-btn { width: 32px; height: 32px; border-radius: 6px; color: var(--text-2); }
+.icon-btn:hover { background: var(--hover); }
+.icon-btn.on { background: transparent; box-shadow: none; color: var(--ink); }
+.btn { height: 32px; padding: 0 12px; border-radius: 6px; font-size: 14px; font-weight: 500; border: 1px solid var(--line); box-shadow: none; }
+.btn:hover { background: var(--hover); box-shadow: none; }
+.btn.primary { background: #000; border-color: #000; color: #fff; }
+.btn.primary:hover { background: #2B2B2B; }
+.btn.small { height: 28px; padding: 0 10px; font-size: 13px; border-radius: 6px; }
+.btn.danger { color: var(--neg); }
+.seg { padding: 2px; border-radius: 6px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--line); }
+.seg button { font-size: 13px; padding: 3px 10px; color: var(--text-3); }
+.seg button[aria-pressed="true"] { color: var(--ink); }
+.seg .thumb { top: 2px; bottom: 2px; left: 2px; border-radius: 4px; background: var(--track); box-shadow: none; }
+.chip { border-radius: 4px; padding: 2px 7px; font-size: 12px; font-weight: 500; background: var(--track); }
+.chip .led { border-radius: 2px; }
+/* Tiles: one bordered grid, shared hairlines, selection inverts to black */
+.tiles { gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tile { border-radius: 0; background: #FFFFFF; box-shadow: none; padding: 12px; min-height: 104px; gap: 3px; transform: none; }
+.tiles.g3 .tile { min-height: 96px; padding: 11px; }
+.tile:hover { background: #FAFAFA; box-shadow: none; }
+.tile .emo { font-size: 22px; margin-bottom: auto; }
+.tiles.g3 .tile .emo { font-size: 19px; }
+.tile .t { font-size: 14.5px; font-weight: 600; letter-spacing: -.015em; }
+.tiles.g3 .tile .t { font-size: 13px; }
+.tile .d { font-size: 12.5px; color: var(--text-3); }
+.tiles.g3 .tile .d { font-size: 11.5px; }
+.tile .num { top: 10px; right: 10px; min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; font: 500 11px/1 "Hyperlegible Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--text-3); }
+.tile.looking, .tile.armed, .tile.running { background: #000; box-shadow: none; transform: none; }
+.tile.looking .t, .tile.armed .t, .tile.running .t { color: #fff; }
+.tile.looking .d, .tile.armed .d, .tile.running .d, .tile.looking .num, .tile.armed .num, .tile.running .num { color: #A1A1A1; }
+.tile.armed .num::after { content: " · armed"; }
+.tile.running .num::after { content: " · running"; }
+/* Inputs */
+.input, .textarea, .select { height: 36px; border-radius: 6px; border: 1px solid var(--line); background: #FFFFFF; font-size: 14px; }
+.textarea { height: auto; }
+.input:focus, .textarea:focus, .select:focus { border-color: #8F8F8F; box-shadow: 0 0 0 3px rgba(0,0,0,.06); }
+.ask { margin-top: 12px; }
+/* Run log: rows, not bubbles */
+.chat .thread { gap: 10px; }
+.msg .bubble { border-radius: 8px; padding: 10px 12px; font-size: 13.5px; max-width: 92%; }
+.msg.assistant .bubble { background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--line); border-radius: 8px; }
+.msg.user .bubble { background: #000; border-radius: 8px; }
+.msg.final .bubble, .msg.bad .bubble { box-shadow: inset 0 0 0 1px var(--line); }
+.msg.final .bubble::before, .msg.bad .bubble::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 2px; background: var(--pos); margin: 0 8px 1px 0; vertical-align: middle; }
+.msg.bad .bubble::before { background: var(--neg); }
+.step { font-size: 13px; color: var(--text-2); }
+.step .ic { border-radius: 4px; }
+.composer { border-top: 1px solid var(--line); }
+.chip-btn { border-radius: 6px; height: 32px; padding: 0 12px; font-size: 13.5px; box-shadow: inset 0 0 0 1px var(--line); }
+.chip-btn.primary { background: #000; }
+.answer, .confirm { border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.timeline li { border-radius: 6px; }
+.say { border-radius: 8px; background: #FAFAFA; box-shadow: inset 0 0 0 1px var(--line); }
+.kbd { border-radius: 4px; font-family: "Hyperlegible Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.sheet .glass { border-radius: 12px 12px 0 0; }
+.steps i { border-radius: 0; height: 2px; }
+
+/* ── Setup (Onboarding.jsx) ────────────────────────────────────────────────────────────
+   Apple setup screens in a 400px panel: a picture that shows the state, a large centred title,
+   one or two plain sentences, and the only action pinned to the bottom at full width.
+   A quiet text link is the way out. Nothing else competes. */
+.ob { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 28px 24px 22px; min-height: calc(100vh - 57px); }
+.ob-art { height: 176px; width: 100%; display: grid; place-items: center; margin: 12px 0 18px; }
+.ob-mark { width: 84px; height: 84px; }
+.ob-title { margin: 0; font-size: 28px; line-height: 1.12; font-weight: 700; letter-spacing: -.035em; color: var(--ink); max-width: 13em; text-wrap: balance; }
+.ob-body { margin: 12px 0 0; font-size: 16px; line-height: 1.5; color: var(--text-2); max-width: 30ch; text-wrap: pretty; }
+.ob-note { margin: 18px 0 0; font-size: 14px; color: var(--text-3); }
+.ob-error { margin: 16px 0 0; font-size: 14px; color: var(--neg); max-width: 30ch; }
+.ob-foot { margin-top: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 24px; }
+.ob .btn.ob-go { height: 48px; font-size: 16px; font-weight: 600; border-radius: 10px; }
+.ob .btn.ob-go:focus-visible, .ob-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.ob-link { height: 44px; padding: 0 12px; border: 0; background: none; cursor: pointer; font-size: 15px; font-weight: 500; color: var(--text-2); }
+.ob-link:hover { color: var(--ink); }
+
+/* Line pictures share one stroke. .fill marks the solid parts. */
+.ob-svg { width: 160px; height: 160px; overflow: visible; }
+.ob-svg * { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ob-svg .fill { fill: var(--ink); stroke: none; }
+.ob-svg .track { stroke: var(--track); stroke-width: 6; }
+.ob-svg .ring { stroke-width: 6; stroke-dasharray: 1; stroke-dashoffset: 1; transform: rotate(-90deg); transform-origin: 80px 80px; transition: stroke-dashoffset .5s var(--ease); }
+.ob-svg .tick { stroke-width: 7; stroke-dasharray: 80; stroke-dashoffset: 80; animation: ob-tick .45s .1s var(--ease) forwards; }
+@keyframes ob-tick { to { stroke-dashoffset: 0; } }
+
+/* Face framing: dashed while searching, solid once found; the ring closes over 1.6 s in range. */
+.ob-face .head { transition: transform .45s var(--ease); }
+.ob-face[data-status="no-face"] .head * { stroke: var(--text-3); }
+.ob-face[data-status="no-face"] ellipse { stroke-dasharray: 6 8; animation: ob-search 1.6s linear infinite; }
+.ob-face[data-status="no-face"] .fill { fill: var(--text-3); }
+@keyframes ob-search { to { stroke-dashoffset: -28; } }
+.ob-face .ring { transition: stroke-dashoffset .25s var(--ease); }
+.ob-face .ring[data-on] { stroke-dashoffset: 0; transition: stroke-dashoffset 1.6s linear; stroke: var(--pos); }
+.ob-face[data-status="too-close"] .track, .ob-face[data-status="too-far"] .track { stroke: var(--neu-bg); }
+
+.ob-ring .dot { animation: ob-pulse 1.4s var(--ease) infinite alternate; transform-origin: 80px 80px; }
+@keyframes ob-pulse { from { transform: scale(.8); } to { transform: scale(1.15); } }
+
+/* Practice: a small copy of the page's 2 × 2, so the panel shows what the eyes are doing. */
+.ob-mini { width: 210px; aspect-ratio: 16 / 10; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.ob-mini .cell { position: relative; background: #FAFAFA; display: flex; align-items: flex-end; justify-content: flex-end; padding: 8px; transition: background .15s var(--ease); }
+.ob-mini .cell[data-target] { background: #FFF; }
+.ob-mini .cell span { position: relative; z-index: 1; font-size: 13px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+.ob-mini .cell[data-looking] { background: #29A383; }
+.ob-mini .cell i { position: absolute; left: 0; right: 0; bottom: 0; background: #FBDCEF; transition: height .08s linear; }
+
+/* Done: three gestures, left aligned so they read as a list. */
+.ob-tips { list-style: none; margin: 22px 0 0; padding: 0; width: 100%; text-align: left; border-top: 1px solid var(--line); }
+.ob-tips li { display: grid; gap: 2px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+.ob-tips b { font-size: 15px; font-weight: 600; color: var(--ink); letter-spacing: -.01em; }
+.ob-tips span { font-size: 14px; color: var(--text-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-svg *, .ob-face .head, .ob-mini .cell { animation: none !important; transition: none !important; }
+}
