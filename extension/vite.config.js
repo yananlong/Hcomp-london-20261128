@@ -9,7 +9,7 @@ export default defineConfig({
   base: "",
   resolve: { dedupe: ["react", "react-dom", "@tensorflow/tfjs", "@mediapipe/tasks-vision", "ml-matrix"] },
   build: {
-    outDir: "dist",
+    outDir: process.env.GLANCE_OUT || "dist",
     emptyOutDir: true,
     target: "chrome120",
     chunkSizeWarningLimit: 4000,

@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-next/
+dist-old/
 key.pem
 public/mediapipe/
 test-results/

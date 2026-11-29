@@ -21,7 +21,7 @@ After a rebuild, Glance reloads itself the next time its side panel is closed. I
 
 `npm run pack` refuses to run while `keys.local.js` exists, so your keys can't end up in the committed release zip. For a private zip with your keys, run `PACK_OUT=release/local npm run pack` (that folder is gitignored).
 
-**Try it without the extension.** `npm run build:sim`, then serve `dist/` (for example `cd dist && python3 -m http.server 5300`) and open `/sim/` for the full setup and panel, or `/sim/look/` for the tiles. The mouse is your gaze, and Space or Enter is a long blink.
+**Try it without the extension.** `npm run build:sim`, then serve `dist/` (for example `cd dist && python3 -m http.server 5300 --bind 127.0.0.1`; the build holds your keys, so keep it off the network) and open `/sim/` for the full setup and panel, or `/sim/look/` for the tiles. The mouse is your gaze, and Space or Enter is a long blink.
 
 ## Install (no build needed)
 

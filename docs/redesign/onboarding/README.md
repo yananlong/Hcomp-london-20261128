@@ -67,7 +67,7 @@ The simulator runs the real side panel and the real page overlay side by side in
 ```
 cd extension
 npm run build:sim
-cd dist && python3 -m http.server 5300
+cd dist && python3 -m http.server 5300 --bind 127.0.0.1
 ```
 
 Then open http://localhost:5300/sim/. "Start over" resets setup. All screenshots in this folder come from the simulator, with a stand-in for the camera.

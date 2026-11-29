@@ -8,13 +8,18 @@ const read = () => fetch(chrome.runtime.getURL("build.json"), { cache: "no-store
 export function useNewBuild() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    let mine = null, id = 0, live = true;
-    read().then((b) => {
-      if (!b?.live || !live) return; // not a live build (public/build.json says live: false)
-      mine = b.id;
-      id = setInterval(async () => { const n = await read(); if (n?.live && n.id !== mine) { setReady(true); clearInterval(id); } }, 5000);
-    });
-    return () => { live = false; clearInterval(id); };
+    // The first live build seen is this panel's. A normal build (live: false) or a failed read just
+    // waits, so a panel opened before npm run live starts still hears about the next build.
+    let mine = null;
+    const check = async () => {
+      const b = await read();
+      if (!b?.live) return;
+      if (mine === null) mine = b.id;
+      else if (b.id !== mine) { setReady(true); clearInterval(id); }
+    };
+    check();
+    const id = setInterval(check, 5000);
+    return () => clearInterval(id);
   }, []);
   return ready;
 }

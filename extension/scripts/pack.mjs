@@ -10,7 +10,8 @@ const dist = path.join(root, "dist");
 const out = path.join(root, process.env.PACK_OUT || "release");
 // release/ is committed. A build made with src/lib/keys.local.js has the keys inside it, so it must
 // never land there. Remove the file to pack for release, or set PACK_OUT=release/local (gitignored).
-if (!process.env.PACK_OUT && existsSync(path.join(root, "src/lib/keys.local.js"))) {
+const privateOut = path.join(root, "release", "local");
+if (existsSync(path.join(root, "src/lib/keys.local.js")) && out !== privateOut && !out.startsWith(privateOut + path.sep)) {
   console.error("Not packing: src/lib/keys.local.js exists, so this build contains your API keys.\nMove the file away to pack the release, or run PACK_OUT=release/local npm run pack for a private zip.");
   process.exit(1);
 }

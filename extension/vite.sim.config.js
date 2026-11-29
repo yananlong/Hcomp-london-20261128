@@ -16,7 +16,7 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
   },
   build: {
-    outDir: "dist",
+    outDir: process.env.GLANCE_OUT || "dist",
     emptyOutDir: false,
     target: "chrome120",
     chunkSizeWarningLimit: 4000,

@@ -24,7 +24,8 @@ export function Calibration() {
       void el.offsetWidth;
       place(c.info.to, c.info.ms || 450, c.phase === "trace" ? "linear" : "cubic-bezier(.4,0,.2,1)");
     } else place(c.target, 250, "ease-out");
-  }, [c, glide]);
+    // Keyed on the move itself: a new caption makes a new calibration object but must not restart the glide.
+  }, [c.target, c.phase, c.info, glide]); // eslint-disable-line
 
   return (
     <>

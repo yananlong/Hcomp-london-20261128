@@ -114,7 +114,8 @@ function Main({ s, update }) {
     smoothing: { deadzonePx: (22 * innerWidth) / Math.max(320, pageW) },
   });
   const gazeRef = useRef(gaze); gazeRef.current = gaze;
-  useEffect(() => { if (gaze.grid !== s.grid) gaze.setGrid(s.grid); }, [s.grid]); // eslint-disable-line
+  // Practice uses its own 2 × 2, so the tracker splits the screen the same way while it runs.
+  useEffect(() => { const g = practice?.grid ?? s.grid; if (gaze.grid !== g) gaze.setGrid(g); }, [s.grid, practice?.grid]); // eslint-disable-line
 
   // ---- tab tracking ----------------------------------------------------------------------------
   const tabRef = useRef(null);

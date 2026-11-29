@@ -9,7 +9,7 @@
 //   npm run live                 # check every 60 s
 //   npm run live -- --every 20   # check every 20 s
 import { execSync } from "node:child_process";
-import { existsSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -21,19 +21,38 @@ const time = () => new Date().toLocaleTimeString();
 const log = (msg) => console.log(`${time()}  ${msg}`);
 const keysStamp = () => (existsSync(keysFile) ? statSync(keysFile).mtimeMs : 0);
 
+// Builds into dist-next and swaps it in only when every step worked, so Chrome never sees a half-built
+// dist. A failed build leaves the last good one in place and is tried again on the next check.
+const dist = path.join(root, "dist"), next = path.join(root, "dist-next"), old = path.join(root, "dist-old");
+let builtCommit = "";
+
 function build(reason) {
   log(`Building (${reason})…`);
   const t0 = Date.now();
+  const commit = git("rev-parse --short HEAD");
+  const env = { ...process.env, GLANCE_OUT: "dist-next" };
+  const step = (cmd) => execSync(cmd, { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
   try {
-    run("npm run build", false);
-    run("npm run build:sim");
+    rmSync(next, { recursive: true, force: true });
+    step("npm run assets");
+    step("npx vite build");
+    step("npx vite build -c vite.overlay.config.js");
+    step("npx vite build -c vite.sim.config.js");
+    mkdirSync(path.join(next, "sim/look"), { recursive: true });
+    for (const f of ["index.html", "page.html", "wiki.png"]) cpSync(path.join(root, "sim", f), path.join(next, "sim", f));
+    cpSync(path.join(root, "sim/look"), path.join(next, "sim/look"), { recursive: true });
+    writeFileSync(path.join(next, "build.json"), JSON.stringify({ live: true, id: `${commit}-${Date.now()}`, commit, builtAt: new Date().toISOString() }) + "\n");
+    rmSync(old, { recursive: true, force: true });
+    if (existsSync(dist)) renameSync(dist, old);
+    renameSync(next, dist);
+    rmSync(old, { recursive: true, force: true });
   } catch (e) {
     log(`Build failed: ${String(e.stderr || e.message || e).trim().split("\n").slice(-3).join(" | ")}`);
-    log("Glance keeps the last good build until the next try.");
+    log("Glance keeps the last good build. Trying again at the next check.");
+    builtCommit = "";
     return false;
   }
-  const commit = git("rev-parse --short HEAD");
-  writeFileSync(path.join(root, "dist/build.json"), JSON.stringify({ live: true, id: `${commit}-${Date.now()}`, commit, builtAt: new Date().toISOString() }) + "\n");
+  builtCommit = commit;
   log(`Built ${commit} in ${Math.round((Date.now() - t0) / 1000)} s. Chrome picks it up the next time the Glance panel is closed.`);
   return true;
 }
@@ -51,6 +70,7 @@ setInterval(() => {
   busy = true;
   try {
     if (keysStamp() !== keys) { keys = keysStamp(); build("keys changed"); }
+    else if (!builtCommit) build("retry");
     if (!upstream) return;
     git("fetch --quiet");
     const here = git("rev-parse HEAD"), there = git("rev-parse @{u}");

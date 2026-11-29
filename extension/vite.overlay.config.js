@@ -20,7 +20,7 @@ export default defineConfig({
   },
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
   build: {
-    outDir: "dist",
+    outDir: process.env.GLANCE_OUT || "dist",
     emptyOutDir: false,
     target: "chrome120",
     lib: {

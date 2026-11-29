@@ -47,7 +47,8 @@ function ConnectedGrid() {
     if (yn) return confirmTiles(2, 1, g.confirmText);
     return Array.from({ length: g.cols * g.rows }, (_, i) => {
       const t = g.tiles[i] || {};
-      return { title: t.title || (g.mode === "test" ? `Cell ${i + 1}` : ""), detail: t.detail || "", variant: t.variant };
+      const detail = g.mode === "choose" && t.emoji ? `${t.emoji} · ${t.detail || ""}` : t.detail || "";
+      return { title: t.title || (g.mode === "test" ? `Cell ${i + 1}` : ""), detail, variant: t.variant };
     });
   }, [g, yn]);
   return (
