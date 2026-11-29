@@ -10,6 +10,7 @@ import { Field, Icon, Segmented, GridGlyph, DistanceMeter } from "./ui.jsx";
 import { flowFor } from "../lib/flows.js";
 import { Onboarding, DEMO_SITES } from "./Onboarding.jsx";
 import { Settings } from "./Settings.jsx";
+import { useNewBuild, updateNow } from "../lib/live.js";
 
 export default function App() {
   const [s, update] = useSettings();
@@ -92,7 +93,7 @@ function Main({ s, update }) {
       return;
     }
     if (modeRef.current !== "control" || !a) return;
-    if (a.keys) { toPage("select", { cell: q }); runActionRef.current(a, q); return; } // game keys fire on one blink
+    if (a.keys) { toPage("select", { cell: q, tag: "Pressed" }); runActionRef.current(a, q); return; } // game keys fire on one blink
     if (armedRef.current === q) {
       setArmed(null); toPage("select", { cell: q });
       runActionRef.current(a, q);
@@ -306,7 +307,7 @@ function Main({ s, update }) {
     if (action.keys) { // game control: press the keys right now, no agent
       const t = await activeTab();
       if (!t || !isScriptable(t.url)) return;
-      if (idx >= 0) toPage("select", { cell: idx });
+      if (idx >= 0) toPage("select", { cell: idx, tag: "Pressed" });
       try { await pressKeys(t.id, action.keys, action.hold); } catch (e) { setToast(`Couldn't press ${action.keys[0]}: ${e.message}`); }
       return;
     }
@@ -437,12 +438,17 @@ function Main({ s, update }) {
 
   const openSite = (url) => chrome.tabs.update(tabRef.current?.id, { url });
   const runCard = run ? <RunCard run={run} confirmQ={confirmQ} onStop={stop} onClose={() => setRun(null)} gazeOn={gaze.calibrated} /> : null;
-  const ctl = { runAction, runCard, running, pageOk, calibrate, calibrating, calResult, calError, calProgress, camError, startCamera, setMode, setPractice, testHits, actions, openSite };
+  const holdTour = useRef(false); // setup saved itself but its "All set" screen is still showing
+  const ctl = { runAction, runCard, running, pageOk, calibrate, calibrating, calResult, calError, calProgress, camError, startCamera, setMode, setPractice, testHits, actions, openSite, holdTour: () => { holdTour.current = true; } };
 
-  // The setup flow stays on screen until its last page is closed, even though it saves
-  // onboarded: true as soon as the practice pick lands (so closing the panel there is fine).
+  // Setup saves onboarded: true as soon as the practice pick lands (so closing the panel on the
+  // last screen is fine), but its "All set" screen stays until Done. Any other change of
+  // onboarded (Settings, another window) opens or closes setup straight away.
+  const newBuild = useNewBuild();
   const [tour, setTour] = useState(!s.onboarded);
-  useEffect(() => { if (!s.onboarded) setTour(true); }, [s.onboarded]);
+  useEffect(() => {
+    if (!s.onboarded) { holdTour.current = false; setTour(true); } else if (!holdTour.current) setTour(false);
+  }, [s.onboarded]);
 
   // ---- render ----------------------------------------------------------------------------------
   const gazeChip = gaze.status === "loading" ? ["live", `Loading ${gaze.progress}`]
@@ -456,6 +462,12 @@ function Main({ s, update }) {
     <>
       <Field />
       <div className="app">
+        {newBuild && !running && !calibrating && (
+          <div className="update-bar" role="status">
+            <span>A new version of Glance is ready.</span>
+            <button className="btn small primary" onClick={updateNow}>Update now</button>
+          </div>
+        )}
         <header className="bar glass">
           <span className="brand"><img src="icons/glance.svg" alt="" />Glance</span>
           {!tour && <span className={`chip ${gazeChip[0]}`}><span className="led" />{gazeChip[1]}</span>}
@@ -467,7 +479,7 @@ function Main({ s, update }) {
         </header>
 
         {tour ? (
-          <Onboarding s={s} update={update} gaze={gaze} ctl={ctl} onClose={() => setTour(false)} />
+          <Onboarding s={s} update={update} gaze={gaze} ctl={ctl} onClose={() => { holdTour.current = false; setTour(false); }} />
         ) : (
           <>
             <section className="glass card" aria-label="Eye tracking">

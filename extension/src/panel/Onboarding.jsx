@@ -87,6 +87,7 @@ export function Onboarding({ s, update, gaze, ctl, onClose }) {
     setHint(null);
     toPage("select", { cell: q, tag: "Done" });
     cue("done");
+    ctl.holdTour();
     update({ onboarded: true });
     ctl.setMode("control");
     setTimeout(() => setStep("done"), 650);
@@ -152,7 +153,7 @@ export function Onboarding({ s, update, gaze, ctl, onClose }) {
 
       {step === "practice" && (
         <Screen
-          art={<PracticeArt looking={gaze.quadrant} progress={gaze.blinkProgress} />}
+          art={<PracticeArt looking={gaze.quadrant} />}
           title="Now try it"
           body={hint || "Look at Finish setup on the page. Then close your eyes until the screen flashes."}
           note="No clicking from here on. Your eyes do it."
@@ -232,14 +233,14 @@ function Ring({ value, done }) {
   );
 }
 
-// A small copy of the page grid: where you're looking, and how far the blink has run.
-function PracticeArt({ looking, progress }) {
+// A small copy of the page grid: where you're looking. The eyes are shut during the blink,
+// so there's no fill here either.
+function PracticeArt({ looking }) {
   return (
     <div className="ob-mini">
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="cell" data-target={i === PRACTICE_CELL || undefined} data-looking={looking === i || undefined}>
           {i === PRACTICE_CELL && <span>Finish setup</span>}
-          {looking === i && progress > 0 && <i style={{ height: `${progress * 100}%` }} />}
         </div>
       ))}
     </div>

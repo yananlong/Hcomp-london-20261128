@@ -50,15 +50,15 @@ try {
   await panel.goto(`chrome-extension://${extId}/sidepanel.html?tab=${tabId}`);
   await panel.evaluate(async (s) => chrome.storage.local.set(s), { hKey, mistralKey: mKey, onboarded: false, muted: true, profile: "Name: Ada Lovelace\nEmail: ada@example.com" });
   await panel.reload();
-  await panel.waitForSelector(".hero h1");
+  await panel.waitForSelector(".ob-title");
   await panel.screenshot({ path: path.join(out, "1-onboarding.png") });
-  check(true, "onboarding renders");
+  check(true, "setup renders");
+  await panel.waitForTimeout(1500); // let the panel find the test tab, or "Set up" opens a page for calibration
 
-  // Camera + model under MV3 CSP
-  await panel.getByRole("button", { name: "Get started" }).click();
-  await panel.getByRole("button", { name: "Continue" }).click();
+  // Camera + model under MV3 CSP. Setup only moves on to positioning once the tracker has started.
+  await panel.getByRole("button", { name: "Set up" }).click();
   await panel.getByRole("button", { name: "Turn on camera" }).click();
-  await panel.waitForFunction(() => /Status: (ready|tracking)/.test(document.body.innerText), null, { timeout: 90_000 }).then(
+  await panel.waitForFunction(() => /Looking for your face|Move a little closer|Move back a little|Hold still/.test(document.querySelector(".ob-title")?.textContent || ""), null, { timeout: 90_000 }).then(
     () => check(true, "gaze model loaded (tfjs + MediaPipe WASM) with fake camera"),
     async () => check(false, `gaze model did not load: ${(await panel.innerText("body")).slice(0, 400)}`),
   );
