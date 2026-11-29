@@ -50,7 +50,7 @@ This folder packages the new setup flow for the side panel. It is the part of th
 | ![](after/04-too-far.png) **Position.** The oval grows or shrinks with your distance, like Face ID. | ![](after/05-hold-still.png) **In range.** The ring closes and calibration starts by itself. |
 | ![](after/06-calibrating.png) **Calibrate.** Only a progress ring and "Follow the dot". | ![](after/07-calibrated.png) **Calibrated.** It moves on by itself. |
 | ![](after/08-retry-if-poor.png) **Retry.** Only shown when calibration went badly. | ![](after/09-practice.png) **Practice.** One real target on the page. Empty tiles get a gentle nudge. |
-| ![](after/10-practice-eyes-closing.png) **Eyes closing.** The tile fills and the screen darkens. | ![](after/11-practice-picked.png) **Picked.** Flash, tile says "Done", setup is saved. |
+| ![](after/10-practice-eyes-closing.png) **Eyes closing.** Only the screen darkens. The tile doesn't fill, because your eyes are shut. | ![](after/11-practice-picked.png) **Picked.** Flash, tile says "Done", setup is saved. |
 | ![](after/12-all-set.png) **All set.** Three gestures. The real actions are already on the page. | ![](after/13-main-view.png) **Main view.** The distance meter is gone while you're in range. |
 
 ## Where the ideas came from
