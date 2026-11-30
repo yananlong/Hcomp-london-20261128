@@ -8,7 +8,7 @@ import { DOCK_ICON, Dock, MenuBar, Wallpaper } from "../mac/Desktop";
 import { ChromeWindow } from "../mac/ChromeWindow";
 import { GlanceMark } from "../mac/icons";
 import {
-  ConfirmedPage, FILLED, HomePage, PieceAssist, PieceButton, PieceFromTo, PieceJourney,
+  ConfirmedPage, FILLED, HomePage,
   ResultsPage, STRAINLINE_TITLE, STRAINLINE_URL, StrainlineFavicon, T,
 } from "../site/Strainline";
 
@@ -103,18 +103,21 @@ const F = (() => {
   const close1 = t + 4, flash1 = close1 + 28, hide1 = flash1 + 34;
   t = hide1 + 2;
   note(["Glance clicks and types for you."]);
-  const steps = [t + 4, t + 50, t + 72, t + 94, t + 116];
-  const montEnd = steps[4] + 34;
-  t = montEnd + 10;
+  // Glance's cursor works through the real page; the camera rides on it.
+  const a0 = t + 4;
+  const ag = { from: a0 + 12, to: a0 + 36, who: a0 + 52, find: a0 + 68, train: a0 + 90, assist: a0 + 108, cont: a0 + 126 };
+  const agentEnd = ag.cont + 16;
+  t = agentEnd + 10;
   note(["You stay in control."]);
-  const open5 = t + 2, look5no = open5 + 22, look5yes = look5no + 20, back5 = look5yes + 14, close5 = back5 + 10, flash5 = close5 + 28, hide5 = flash5 + 34;
-  const confirmed = hide5 + 2, push6 = confirmed + 6, back6 = push6 + 44;
+  // Yes / No: the eye goes to No, then Yes. No second pick; the booking going through shows the answer.
+  const open5 = t + 2, look5no = open5 + 22, look5yes = look5no + 20, back5 = look5yes + 14, hide5 = look5yes + 24;
+  const confirmed = hide5 + 8, push6 = confirmed + 4, back6 = push6 + 44;
   t = back6 + 10;
   const last = note(["No hands. No voice. Just a glance."], 24);
   const cut = last.close, end = cut + 62;
   return {
     notes, clicks, clicksEnd, hops, calEnd, blink1, blink2, open1, tour, back1, close1, flash1, hide1,
-    steps, montEnd, open5, look5no, look5yes, back5, close5, flash5, hide5, confirmed, push6, back6, cut, end,
+    a0, ag, agentEnd, open5, look5no, look5yes, back5, hide5, confirmed, push6, back6, cut, end,
   };
 })();
 export const FILM_FRAMES = F.end;
@@ -148,6 +151,21 @@ function mouseAt(f: number) {
 // ——— Calibration dot: centre, then the four corners (the overlay's .cal-dot, 250 ms ease-out between) ———
 const CAL = [[0.5, 0.5], [0.08, 0.12], [0.92, 0.12], [0.92, 0.88], [0.08, 0.88]].map(([x, y]) => [PAGE.x + x * PAGE.w, PAGE.y + y * PAGE.h]);
 
+// ——— Glance's own clicks (drawn by AgentCursor below) ———
+// [click frame, page point, label]. Typing starts 3 frames after the click on a field.
+const AG: [number, [number, number], string][] = [
+  [F.ag.from, [470, 203], "Type London Kings Cross"],
+  [F.ag.to, [470, 259], "Type York"],
+  [F.ag.who, [500, 460], "Add your railcard"],
+  [F.ag.find, [450, 596], "Search"],
+  [F.ag.train, [560, 390], "Pick the 09:30, direct"],
+  [F.ag.assist, [1086, 388], "Add Passenger Assist"],
+  [F.ag.cont, [1202, 532], "Continue"],
+];
+const AG_ZOOM = 1.8;
+const AG_START = scr(820, 430);
+const PRESS: Record<number, [number, number, number, number]> = { [F.ag.find]: [274, 572, 352, 48], [F.ag.cont]: [1058, 508, 288, 48] };
+
 // ——— Camera = the eye ———
 // Keyframes [frame, cx, cy, scale, spring]; the camera is the sum of springs between them.
 type Cfg = { damping: number; stiffness: number; mass: number };
@@ -157,6 +175,7 @@ const DIVE: Cfg = { damping: 24, stiffness: 330, mass: 0.55 };   // a quick zoom
 const OUT: Cfg = { damping: 26, stiffness: 240, mass: 0.6 };     // a quick zoom out
 const SACCADE: Cfg = { damping: 20, stiffness: 230, mass: 0.6 }; // the Yes / No looks (as the user liked them)
 const SLOW: Cfg = { damping: 26, stiffness: 60, mass: 1 };
+const FOLLOW: Cfg = { damping: 24, stiffness: 300, mass: 0.5 }; // the camera riding on Glance's cursor
 const LIFT = 45;
 const KEYS: Key[] = [
   [0, 960, 540, 1, SNAP],
@@ -169,6 +188,10 @@ const KEYS: Key[] = [
   // The board: snap to each card, rest, snap on. Then out before the eyes close.
   ...F.tour.map(([i, t], k): Key => [t - LAND, QUAD[i][0], QUAD[i][1] + LIFT, 1.75, k === 0 ? DIVE : SNAP]),
   [F.back1, 960, 540, 1, OUT],
+  // Glance at work: zoomed in on its cursor, which stays near the middle while the page moves under it.
+  [F.a0, AG_START[0], AG_START[1], AG_ZOOM, DIVE],
+  ...AG.map(([t, at]): Key => [t - 9, ...scr(...at), AG_ZOOM, FOLLOW] as Key),
+  [F.agentEnd, 960, 540, 1, OUT],
   [F.look5no - LAND, PAIR[1][0] - 120, PAIR[1][1] + 40, 1.22, DIVE],
   [F.look5yes - LAND, PAIR[0][0] + 60, PAIR[0][1] + 40, 1.22, SACCADE],
   [F.back5, 960, 540, 1, OUT],
@@ -326,100 +349,49 @@ function MouseClicks({ f }: { f: number }) {
   );
 }
 
-// ——— Glance clicks and types: the parts lift out of the page ———
-type Piece = { w: number; h: number; k: number; from: [number, number]; slot: [number, number, number]; label: string; at: [number, number] };
-const PIECES: Piece[] = [
-  { w: 352, h: 115, k: 2.1, from: [600, 381], slot: [330, 270, -2.5], label: "Type the stations", at: [300, 28] },
-  { w: 352, h: 48, k: 2.1, from: [600, 746], slot: [330, 640, 1.5], label: "Search", at: [176, 24] },
-  { w: 760, h: 92, k: 1.2, from: [780, 540], slot: [1600, 270, -1.5], label: "Pick the 09:30, direct", at: [380, 40] },
-  { w: 440, h: 92, k: 1.8, from: [1352, 560], slot: [1580, 640, 1.2], label: "Add Passenger Assist", at: [28, 26] },
-  { w: 336, h: 48, k: 2.1, from: [1352, 700], slot: [960, 500, 0], label: "Continue to payment", at: [168, 24] },
-];
-const STAGE: [number, number] = [960, 500];
-const SLOT_K = 0.48;
-
-function pieceBox(f: number, fps: number, i: number) {
-  const t = F.steps[i], next = F.steps[i + 1] ?? Infinity;
-  const p = PIECES[i];
-  const cfg = { damping: 17, stiffness: 190, mass: 0.7 };
-  const pIn = spring({ frame: f - t, fps, config: cfg });
-  const pSlot = i < PIECES.length - 1 ? spring({ frame: f - (next - 4), fps, config: { damping: 18, stiffness: 150, mass: 0.8 } }) : 0;
-  const pOut = ease(ramp(f, F.montEnd, F.montEnd + 12));
-  const [sx, sy, sr] = p.slot;
-  const ox = p.from[0] + (STAGE[0] - p.from[0]) * pIn, oy = p.from[1] + (STAGE[1] - p.from[1]) * pIn;
-  const cx = ox + (sx - STAGE[0]) * pSlot, cy = oy + (sy - STAGE[1]) * pSlot + pOut * 700;
-  const k = (1 + (p.k - 1) * pIn) * (1 - (1 - SLOT_K) * pSlot);
-  const rot = sr * pSlot + Math.sin(pIn * Math.PI) * -3;
-  const blur = Math.min(10, Math.abs(spring({ frame: f - t - 1, fps, config: cfg }) - pIn) * 120 + pOut * 18);
-  return { cx, cy, k, rot, blur, lift: pIn, vis: f >= t };
-}
-function targetOf(i: number, sub = 0): [number, number] {
-  const p = PIECES[i];
-  const [ax, ay] = i === 0 && sub === 1 ? [300, 85] : p.at;
-  return [STAGE[0] + (ax - p.w / 2) * p.k, STAGE[1] + (ay - p.h / 2) * p.k];
-}
-const CURSOR: [number, [number, number], string][] = [
-  [F.steps[0] + 14, targetOf(0, 0), "Type London Kings Cross"],
-  [F.steps[0] + 34, targetOf(0, 1), "Type York"],
-  ...[1, 2, 3, 4].map((i): [number, [number, number], string] => [F.steps[i] + 12, targetOf(i), PIECES[i].label]),
-];
-function cursorAt(f: number): { x: number; y: number; label: string } {
-  let x = 1300, y = 880, label = CURSOR[0][2];
-  for (const [t, xy, l] of CURSOR) {
-    const a = t - 8;
-    if (f < a) break;
-    const p = Easing.out(Easing.cubic)(ramp(f, a, t));
-    x += (xy[0] - x) * p; y += (xy[1] - y) * p;
-    label = l;
+// ——— Glance clicks and types, on the real page. Its cursor: white with a dark edge and a label, unlike the person's black pointer ———
+function agentAt(f: number) {
+  let [x, y] = AG_START, label = AG[0][2], k = -1;
+  for (let i = 0; i < AG.length; i++) {
+    const [t, at, l] = AG[i];
+    if (f < t - 9) break;
+    const p = Easing.out(Easing.cubic)(ramp(f, t - 9, t - 1));
+    const [tx, ty] = scr(...at);
+    x += (tx - x) * p; y += (ty - y) * p; label = l;
+    if (f >= t) k = i;
   }
-  return { x, y, label };
+  return { x, y, label, k };
 }
-
-function Montage({ f, fps }: { f: number; fps: number }) {
-  const s = F.steps;
-  if (f < s[0] || f > F.montEnd + 14) return null;
-  const typedFrom = (str: string, a: number) => str.slice(0, typeTimes(str, a, 7).filter((t) => f >= t).length);
-  const caret = Math.floor(f / 8) % 2 === 0;
-  const from = typedFrom(FILLED.from!, s[0] + 15), to = f >= s[0] + 35 ? typedFrom(FILLED.to!, s[0] + 35) : "";
-  const focus = f >= s[1] ? undefined : f >= s[0] + 34 ? "to" : f >= s[0] + 14 ? "from" : undefined;
-  const press = (i: number) => (inRange(f, s[i] + 12, s[i] + 18) ? 0.97 : 1);
-  const parts = [
-    <PieceFromTo from={from || undefined} to={to || undefined} focus={focus} caret={caret} />,
-    <PieceButton label="Find cheap-ish tickets" press={press(1)} />,
-    <PieceJourney selected={f >= s[2] + 13} />,
-    <PieceAssist on={f >= s[3] + 13} />,
-    <PieceButton label="Continue" w={336} press={press(4)} />,
-  ];
-  const cur = cursorAt(f);
-  const clickAt = CURSOR.map(([t]) => t).filter((t) => f >= t && f < t + 14).pop();
-  const rp = clickAt != null ? (f - clickAt) / 14 : -1;
-  const cursorIn = ease(ramp(f, s[0] + 4, s[0] + 10)) * (1 - ease(ramp(f, F.montEnd, F.montEnd + 10)));
+const typed = (str: string, a: number, f: number) => str.slice(0, typeTimes(str, a, 7).filter((t) => f >= t).length);
+function homeSearch(f: number) {
+  const g = F.ag;
+  if (f < g.from) return {};
+  return {
+    from: typed(FILLED.from!, g.from + 3, f) || undefined,
+    to: f >= g.to ? typed(FILLED.to!, g.to + 3, f) || undefined : undefined,
+    who: f >= g.who + 2 ? FILLED.who : undefined, railcard: f >= g.who + 2 ? FILLED.railcard : undefined,
+    focus: f < g.to ? ("from" as const) : f < g.who ? ("to" as const) : undefined,
+    caret: f % 16 < 8,
+  };
+}
+function AgentCursor({ f }: { f: number }) {
+  if (f < F.a0 || f > F.agentEnd + 8) return null;
+  const c = agentAt(f);
+  const fade = ease(ramp(f, F.a0, F.a0 + 6)) * (1 - ease(ramp(f, F.agentEnd, F.agentEnd + 8)));
+  const t = c.k >= 0 ? AG[c.k][0] : -99;
+  const rp = (f - t) / 12;
+  const press = PRESS[t];
   return (
-    <>
-      {parts.map((el, i) => {
-        const b = pieceBox(f, fps, i);
-        if (!b.vis) return null;
-        const p = PIECES[i];
-        return (
-          <div key={i} style={{
-            position: "absolute", left: b.cx, top: b.cy, width: p.w, height: p.h, marginLeft: -p.w / 2, marginTop: -p.h / 2,
-            transform: `scale(${b.k}) rotate(${b.rot}deg)`, filter: b.blur > 0.3 ? `blur(${b.blur / b.k}px)` : undefined,
-          }}>
-            <div style={{ position: "absolute", inset: -14, borderRadius: 10, background: "#fff", opacity: Math.min(1, b.lift * 2), boxShadow: `0 ${24 * b.lift}px ${50 * b.lift}px -18px rgba(30,20,70,.55), 0 6px 14px rgba(30,20,70,${0.16 * b.lift})` }} />
-            <div style={{ position: "relative" }}>{el}</div>
-          </div>
-        );
-      })}
-      <div style={{ opacity: cursorIn }}>
-        {rp >= 0 && (
-          <div style={{ position: "absolute", left: cur.x, top: cur.y, width: 48, height: 48, margin: -24, borderRadius: "50%", border: "1.5px solid #fff", boxShadow: "0 0 0 1px rgba(20,20,20,.4)", transform: `scale(${1.6 * (0.3 + rp)})`, opacity: 0.9 * (1 - rp) }} />
-        )}
-        <svg viewBox="0 0 28 28" style={{ position: "absolute", left: cur.x - 9, top: cur.y - 4, width: 56, height: 56, filter: "drop-shadow(0 3px 8px rgba(20,20,20,.35))" }}>
-          <path d="M4 2 L4 22 L9.5 17 L13 25 L16.5 23.5 L13 15.5 L21 15.5 Z" fill="#fff" stroke="#141414" strokeWidth="2" strokeLinejoin="round" />
-        </svg>
-        <div className="cursor-label" style={{ position: "absolute", left: cur.x + 40, top: cur.y + 38, fontSize: 22, padding: "9px 14px", borderRadius: 7 }}>{cur.label}</div>
-      </div>
-    </>
+    <div style={{ position: "absolute", inset: 0, opacity: fade }}>
+      {press && rp >= 0 && rp < 0.5 && <div style={{ position: "absolute", left: PAGE.x + press[0], top: PAGE.y + press[1], width: press[2], height: press[3], borderRadius: 4, background: "rgba(0,0,0,.2)" }} />}
+      {rp >= 0 && rp <= 1 && (
+        <div style={{ position: "absolute", left: c.x, top: c.y, width: 30, height: 30, margin: -15, borderRadius: "50%", border: "1.5px solid #fff", boxShadow: "0 0 0 1px rgba(20,20,20,.45)", transform: `scale(${0.5 + rp * 1.1})`, opacity: 1 - rp }} />
+      )}
+      <svg viewBox="0 0 28 28" style={{ position: "absolute", left: c.x - 5, top: c.y - 2, width: 30, height: 30, filter: "drop-shadow(0 2px 5px rgba(20,20,20,.35))", transform: `scale(${rp >= 0 && rp < 0.35 ? 0.88 : 1})`, transformOrigin: "4px 2px" }}>
+        <path d="M4 2 L4 22 L9.5 17 L13 25 L16.5 23.5 L13 15.5 L21 15.5 Z" fill="#fff" stroke="#141414" strokeWidth="2" strokeLinejoin="round" />
+      </svg>
+      <div className="cursor-label" style={{ position: "absolute", left: c.x + 22, top: c.y + 22, fontSize: 13, padding: "5px 9px", borderRadius: 5, whiteSpace: "nowrap" }}>{c.label}</div>
+    </div>
   );
 }
 
@@ -440,7 +412,8 @@ export function Film() {
   }
 
   const b1 = pickState(f, fps, { open: F.open1, gaze: F.tour, close: F.close1, flash: F.flash1, hide: F.hide1, pick: 0, tag: "Starting" });
-  const b5 = pickState(f, fps, { open: F.open5, gaze: [[1, F.look5no], [0, F.look5yes]], close: F.close5, flash: F.flash5, hide: F.hide5, pick: 0, tag: "Starting" });
+  const NEVER = 1e9;
+  const b5 = pickState(f, fps, { open: F.open5, gaze: [[1, F.look5no], [0, F.look5yes]], close: NEVER, flash: NEVER, hide: F.hide5, pick: 0, tag: "Starting" });
   const boards = [b1, b5];
   const veil = Math.max(...boards.map((b) => b.shown));
   const dim = Math.max(...boards.map((b) => b.dim));
@@ -461,9 +434,9 @@ export function Film() {
     dot = [from[0] + (to[0] - from[0]) * e - PAGE.x, from[1] + (to[1] - from[1]) * e - PAGE.y];
   }
 
-  const page = f >= F.confirmed ? "confirmed" : f >= F.steps[2] ? "results" : "home";
+  const page = f >= F.confirmed ? "confirmed" : f >= F.ag.find + 6 ? "results" : "home";
   const url = page === "confirmed" ? `${STRAINLINE_URL}/book/confirmation` : page === "results" ? `${STRAINLINE_URL}/book/results` : STRAINLINE_URL;
-  const confirmedIn = ease(ramp(f, F.confirmed, F.confirmed + 8));
+  const confirmedIn = ease(ramp(f, F.confirmed, F.confirmed + 3));
 
   // Camera = the eye, with motion blur from speed and a little drift while it rests.
   const c = cameraAt(f, fps), c0 = cameraAt(f - 1, fps);
@@ -476,14 +449,13 @@ export function Film() {
 
   const note = noteState(f, fps);
   const noteP = note ? clamp(note.p, 0, 1) : 0;
-  const montOn = ease(ramp(f, F.steps[0] - 6, F.steps[0] + 6)) * (1 - ease(ramp(f, F.montEnd + 2, F.montEnd + 14)));
-  const shade = Math.max(noteP * 0.22, montOn * 0.5);
+  const shade = noteP * 0.22;
 
-  const montage = inRange(f, F.steps[0], F.montEnd + 10);
-  const cur = cursorAt(f), mouse = mouseAt(f);
+  const montage = inRange(f, F.a0, F.agentEnd);
+  const cur = agentAt(f), mouse = mouseAt(f);
   const clicking = inRange(f, F.clicks[0] - 12, F.clicksEnd);
   const look: [number, number] = montage
-    ? [clamp((cur.x - 960) / 600, -1, 1), clamp((cur.y - 700) / 300, -1, 1)]
+    ? [clamp((cur.x - 960) / 500, -1, 1), clamp((cur.y - 560) / 260, -1, 1)]
     : clicking ? [clamp((mouse.x - 960) / 600, -1, 1), clamp((mouse.y - 600) / 300, -1, 1)]
     : noteP > 0.5 ? [0.2, -0.8] : [clamp((c.cx - 960) / 560, -1, 1), clamp((c.cy - 560) / 260, -1, 1)];
   const shut = inRange(f, F.blink1, F.blink1 + 4) || inRange(f, F.blink2, F.blink2 + 4) || holding;
@@ -495,8 +467,8 @@ export function Film() {
       <AbsoluteFill style={{ transform: `translate(${tx}px, ${ty}px) scale(${c.s})`, transformOrigin: "0 0", filter: blur > 0.4 ? `blur(${blur}px)` : undefined }}>
         <Wallpaper />
         <MenuBar app={app} />
-        <ChromeWindow {...WIN} url={url} title={STRAINLINE_TITLE} favicon={<StrainlineFavicon />} style={montOn > 0.01 ? { filter: `blur(${montOn * 7}px)` } : undefined}>
-          {page === "home" ? <HomePage search={{}} /> : <ResultsPage />}
+        <ChromeWindow {...WIN} url={url} title={STRAINLINE_TITLE} favicon={<StrainlineFavicon />}>
+          {page === "home" ? <HomePage search={homeSearch(f)} /> : <ResultsPage selected={f >= F.ag.train} assist={f >= F.ag.assist} />}
           {page === "confirmed" && <div style={{ position: "absolute", inset: 0, opacity: confirmedIn }}><ConfirmedPage /></div>}
           <MouseClicks f={f} />
           {calOn > 0 && <div className="layer dim" style={{ opacity: calOn }} />}
@@ -508,10 +480,10 @@ export function Film() {
           {dim > 0 && <div className="layer" style={{ background: "#000", opacity: dim }} />}
           {flash > 0 && <div className="layer" style={{ background: "#FFFFFF", opacity: flash }} />}
         </ChromeWindow>
+        <AgentCursor f={f} />
         {shade > 0 && <AbsoluteFill style={{ background: "rgb(28,20,54)", opacity: shade }} />}
         <Dock running={["finder", "chrome", "stickies"]} />
       </AbsoluteFill>
-      <Montage f={f} fps={fps} />
       <StickyNote f={f} fps={fps} />
       <EyePill f={f} fps={fps} open={shut ? 0 : 1} look={look} />
       {/* The pick flash fills the whole screen, bright enough to see through closed eyelids. */}
@@ -520,10 +492,10 @@ export function Film() {
       {/* Sound: Glance's own (sim/look/states.js), and its click for every mouse and agent click. No music. */}
       {boards.flatMap((b) => b.gaze.map(([, t]) => <Sequence key={"g" + t} from={t}><Audio src={staticFile("sfx/tick.wav")} /></Sequence>))}
       {F.hops.map((t) => <Sequence key={"h" + t} from={t}><Audio src={staticFile("sfx/tick.wav")} volume={0.6} /></Sequence>)}
-      {boards.map((b) => <Sequence key={"c" + b.close} from={b.close}><Audio src={staticFile("sfx/hold.wav")} /></Sequence>)}
-      {boards.map((b) => <Sequence key={"f" + b.flash} from={b.flash}><Audio src={staticFile("sfx/confirm.wav")} /></Sequence>)}
+      <Sequence from={b1.close}><Audio src={staticFile("sfx/hold.wav")} /></Sequence>
+      <Sequence from={b1.flash}><Audio src={staticFile("sfx/confirm.wav")} /></Sequence>
       {[F.blink1, F.blink2].map((t) => <Sequence key={"b" + t} from={t + 3}><Audio src={staticFile("sfx/tick.wav")} volume={0.6} /></Sequence>)}
-      {[...F.clicks, ...CURSOR.map(([t]) => t)].map((t) => <Sequence key={"k" + t} from={t}><Audio src={staticFile("sfx/click.wav")} /></Sequence>)}
+      {[...F.clicks, ...AG.map(([t]) => t)].map((t) => <Sequence key={"k" + t} from={t}><Audio src={staticFile("sfx/click.wav")} /></Sequence>)}
     </AbsoluteFill>
   );
 }

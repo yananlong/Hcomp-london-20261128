@@ -96,16 +96,19 @@ function Header() {
 }
 
 // A grey Depot input: 56 px tall, label at 16 px, value in the second column.
-function Field({ x, y, w, h = 56, label, value, placeholder, radius = "4px" }: { x: number; y: number; w: number; h?: number; label: string; value?: string; placeholder?: string; radius?: string }) {
+function Field({ x, y, w, h = 56, label, value, placeholder, radius = "4px", focus, caret }: { x: number; y: number; w: number; h?: number; label: string; value?: string; placeholder?: string; radius?: string; focus?: boolean; caret?: boolean }) {
   return (
-    <div style={{ ...abs(x, y, w, h), background: T.field, borderRadius: radius, fontSize: 16, lineHeight: "24px" }}>
+    <div style={{ ...abs(x, y, w, h), background: focus ? "#fff" : T.field, borderRadius: radius, fontSize: 16, lineHeight: "24px", boxShadow: focus ? `inset 0 0 0 2px ${T.mint}` : undefined }}>
       <span style={{ ...abs(16, (h - 24) / 2), color: T.sub }}>{label}</span>
-      <span style={{ ...abs(98, (h - 24) / 2), color: value ? T.ink : T.sub, fontWeight: value ? 600 : 400, whiteSpace: "nowrap" }}>{value ?? placeholder}</span>
+      <span style={{ ...abs(98, (h - 24) / 2), color: value ? T.ink : T.sub, fontWeight: value ? 600 : 400, whiteSpace: "nowrap" }}>
+        {focus && !value ? "" : value ?? placeholder}
+        {focus && <span style={{ display: "inline-block", width: 2, height: 20, marginLeft: 1, verticalAlign: "-4px", background: T.ink, opacity: caret ? 1 : 0 }} />}
+      </span>
     </div>
   );
 }
 
-export type Search = { from?: string; to?: string; out?: string; who?: string; railcard?: string };
+export type Search = { from?: string; to?: string; out?: string; who?: string; railcard?: string; focus?: "from" | "to"; caret?: boolean };
 
 export const FILLED: Search = { from: "London Kings Cross", to: "York", out: "Sat 14 Dec • 09:00", who: "1 adult", railcard: "Disabled Persons Railcard" };
 
@@ -114,16 +117,16 @@ function SearchCard({ s }: { s: Search }) {
     <div style={{ ...abs(250, 151, 400, 493), background: "#fff", borderRadius: 8, boxShadow: T.shadowFlying }}>
       <div style={{ position: "absolute", left: -250, top: -151 }}>
         <div style={{ ...abs(274, 175, 352, 112), border: `1px solid ${T.line}`, borderRadius: 4, boxSizing: "border-box", overflow: "hidden" }}>
-          <Field x={-1} y={-1} w={352} label="From" value={s.from} placeholder="City or station" radius="0" />
+          <Field x={-1} y={-1} w={352} label="From" value={s.from} placeholder="City or station" radius="0" focus={s.focus === "from"} caret={s.caret} />
           <div style={{ ...abs(16, 55, 328, 1), background: T.line }} />
-          <Field x={-1} y={55} w={352} label="To" value={s.to} placeholder="City or station" radius="0" />
+          <Field x={-1} y={55} w={352} label="To" value={s.to} placeholder="City or station" radius="0" focus={s.focus === "to"} caret={s.caret} />
         </div>
         {/* One-way / Return / Open Return */}
         <div style={{ ...abs(274, 303, 117, 37), background: T.blueTint, border: `1px solid ${T.blue}`, boxShadow: `${T.blue} 0 0 0 1px inset`, borderRadius: "8px 0 0 8px", boxSizing: "border-box", display: "grid", placeItems: "center", fontSize: 16, fontWeight: 600, color: T.blue }}>One-way</div>
         <div style={{ ...abs(391, 303, 117, 37), background: "#fff", border: `1px solid ${T.line}`, borderLeft: 0, boxSizing: "border-box", display: "grid", placeItems: "center", fontSize: 16, color: T.sub }}>Return</div>
         <div style={{ ...abs(508, 303, 118, 37), background: "#fff", border: `1px solid ${T.line}`, borderLeft: 0, borderRadius: "0 8px 8px 0", boxSizing: "border-box", display: "grid", placeItems: "center", fontSize: 16, color: T.sub }}>Open Return</div>
         <div style={{ ...abs(274, 356, 352, 56), border: `1px solid ${T.line}`, borderRadius: 4, boxSizing: "border-box", overflow: "hidden" }}>
-          <Field x={-1} y={-1} w={352} label="Out" value={s.out ?? "Sat 14 Dec • 11:30"} />
+          <Field x={-1} y={-1} w={352} label="Out" value={s.out ?? "Sat 14 Dec • 09:00"} />
         </div>
         <div style={{ ...abs(274, 428, 352, 64), background: T.field, border: `1px solid ${T.line}`, borderRadius: 4, boxSizing: "border-box" }}>
           <svg style={abs(19, 19)} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={T.ink} strokeWidth="1.6"><circle cx="14" cy="7" r="3.2" /><path d="M8.5 20v-3.5a5.5 5.5 0 0 1 11 0V20z" /><circle cx="7" cy="9.5" r="2.4" /><path d="M3.5 20v-2.5a3.5 3.5 0 0 1 4-3.4" /></svg>
@@ -203,7 +206,7 @@ function Row({ k, v, strong }: { k: React.ReactNode; v: string; strong?: boolean
 }
 
 // Results with the 09:30 picked and Passenger Assist added in the basket.
-export function ResultsPage() {
+export function ResultsPage({ selected = true, assist = true }: { selected?: boolean; assist?: boolean }) {
   const days = [["Fri 13 Dec", "£45.20"], ["Sat 14 Dec", "£41.60"], ["Sun 15 Dec", "£38.90"]];
   return (
     <Shell>
@@ -219,7 +222,7 @@ export function ResultsPage() {
       </div>
       <div style={{ ...abs(250, 210), fontSize: 14, color: T.sub }}>Prices include your railcard discount</div>
       <Journey y={240} dep="06:02" arr="11:57" meta="5h 55m · 4 changes, incl. 2 rail replacement buses" price="£39.99" tag="Cheapest (spiritually expensive)" />
-      <Journey y={344} dep="09:30" arr="11:24" meta="1h 54m · Direct" price="£41.60" tag="Fastest" selected />
+      <Journey y={344} dep="09:30" arr="11:24" meta="1h 54m · Direct" price="£41.60" tag="Fastest" selected={selected} />
       <Journey y={448} dep="10:00" arr="11:58" meta="1h 58m · Direct" price="£48.30" />
       <Journey y={552} dep="10:30" arr="12:26" meta="1h 56m · Direct" price="£52.75" />
       <div style={{ ...abs(250, 664, 760, 44), border: `1px solid ${T.line}`, borderRadius: 4, background: "#fff", display: "grid", placeItems: "center", fontSize: 16, fontWeight: 600, boxSizing: "border-box" }}>Show later trains</div>
@@ -228,8 +231,11 @@ export function ResultsPage() {
         <div style={{ fontSize: 14, color: T.sub, marginTop: 4 }}>Sat 14 Dec · 09:30 → 11:24 · Direct</div>
         <Row k="Advance Single" v="£62.10" />
         <Row k="Disabled Persons Railcard" v="−£20.50" />
-        <div style={{ marginTop: 16, padding: "12px 14px", borderRadius: 4, background: T.goodBg, borderLeft: `4px solid ${T.goodEdge}`, fontSize: 14, lineHeight: "20px", color: T.goodInk }}>
-          <b>Passenger Assist added</b><br />A ramp, and someone to meet you at King's Cross and York.
+        <div style={{ position: "relative", marginTop: 16, padding: "12px 14px 12px 48px", borderRadius: 4, background: assist ? T.goodBg : "#fff", borderLeft: `4px solid ${assist ? T.goodEdge : T.line}`, boxShadow: assist ? undefined : `inset 0 0 0 1px ${T.line}`, fontSize: 14, lineHeight: "20px", color: assist ? T.goodInk : T.sub }}>
+          <div style={{ position: "absolute", left: 14, top: 13, width: 20, height: 20, borderRadius: 4, boxSizing: "border-box", background: assist ? T.mint : "#fff", border: assist ? 0 : `2px solid ${T.sub}`, display: "grid", placeItems: "center" }}>
+            {assist && <svg width="14" height="14" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+          </div>
+          <b style={{ color: assist ? T.goodInk : T.ink }}>{assist ? "Passenger Assist added" : "Add Passenger Assist"}</b><br />A ramp, and someone to meet you at King's Cross and York.
         </div>
         <div style={{ height: 1, background: T.line, margin: "18px 0 4px" }} />
         <Row k="Total" v="£41.60" strong />
