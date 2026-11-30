@@ -108,24 +108,3 @@ export function Dock({ running = ["finder", "chrome"], badge }: { running?: stri
     </div>
   );
 }
-
-// A macOS notification banner, top right under the menu bar.
-export function Notification({ from, text, icon, style }: { from: string; text: string; icon?: React.ReactNode; style?: React.CSSProperties }) {
-  return (
-    <div
-      style={{
-        position: "absolute", top: 50, right: 18, width: 400, display: "flex", gap: 14, alignItems: "center", padding: "14px 16px",
-        borderRadius: 20, background: "rgba(246,244,242,.86)", backdropFilter: "blur(30px) saturate(1.6)",
-        boxShadow: "0 0 0 1px rgba(0,0,0,.08), 0 14px 34px rgba(48,32,110,.3)", fontFamily: "var(--sys)", color: "#1d1d1f", ...style,
-      }}
-    >
-      {icon ?? <AppIcon id="messages" size={44} />}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: 600 }}>
-          <span>{from}</span><span style={{ fontWeight: 400, fontSize: 13, color: "#86868b" }}>now</span>
-        </div>
-        <div style={{ fontSize: 15, lineHeight: 1.3, marginTop: 2 }}>{text}</div>
-      </div>
-    </div>
-  );
-}
