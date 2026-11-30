@@ -8,7 +8,7 @@
 
 A Chrome extension · webcam eye tracking · [H Company Holo](https://hcompany.ai) agents · [Mistral Voxtral](https://mistral.ai) voice
 
-Built at the H Company hackathon in London on 28 November 2026, where it placed **3rd overall** and won a £500 prize.
+Built at the H Company hackathon in London on 28 November 2026, where it placed 3rd overall.
 
 </div>
 
@@ -120,10 +120,10 @@ The old setup asked for two API keys before showing anything and took about ten 
 ### An agent run
 
 <details>
-<summary><b>The run, step by step</b> (screenshots from before the visual redesign)</summary>
+<summary><b>The run, step by step</b> (screenshots from an earlier look of the tiles)</summary>
 <br>
 
-These were taken before the visual redesign, so the tiles look different (white cards with corner marks). The order of events is the same, with two changes since: Yes and No are now two big halves rather than columns of small tiles, and stopping a run takes two long blinks.
+These were taken with an earlier look of the tiles (white cards with corner marks), so they look different from the screenshots above. The order of events is the same, with two changes since: Yes and No are now two big halves rather than columns of small tiles, and stopping a run takes two long blinks.
 
 | | |
 |:--|:--|
@@ -414,7 +414,7 @@ You need an H Company key for suggestions and agents and a Mistral key for voice
 
 Unzip [`extension/release/glance.zip`](extension/release/glance.zip) and use **Load unpacked** on the unzipped folder. [`glance.crx`](extension/release/glance.crx) is the same build, signed, for managed installs.
 
-> **Note.** The checked-in zip and CRX were built before the setup and overlay redesign. To get the current look, build from source or use the simulator.
+> **Note.** The checked-in zip and CRX were built before the newer setup flow and tile look. To get the current look, build from source or use the simulator.
 
 ### Try it without the extension
 
@@ -461,7 +461,7 @@ The extension has its own hands-on reference in [`extension/README.md`](extensio
 | [`extension/`](extension/) | **The submission.** The Chrome MV3 extension: side panel, page overlay, agent, voice and the simulator. See [`extension/README.md`](extension/README.md). |
 | [`packages/react-gaze/`](packages/react-gaze/) | `react-gaze-tracker`, our React hook around WebEyeTrack with calibration, long blink, triple blink and the distance estimate |
 | [`packages/glance-ui/`](packages/glance-ui/) | The design system of the earlier full-screen and overlay prototypes, with a live gallery. The gesture grammar started here. |
-| [`docs/redesign/onboarding/`](docs/redesign/onboarding/README.md) | The setup redesign: what was wrong, the fix, and before and after screenshots of every screen |
+| [`docs/redesign/onboarding/`](docs/redesign/onboarding/README.md) | The new setup flow: what was wrong with the old one, the fix, and before and after screenshots of every screen |
 | [`drafts/`](drafts/) | Earlier prototypes: the full-screen Ask/Tell app, the answer-board overlay, a calibration demo, two first extension drafts, and small Python scripts for the H Company API, a Voxtral playground and a Zendesk helper |
 | [`demo/`](demo/) | GazeShop, the first demo of the day with YOLO, Holo3 and EyeTrax. It needs a Python server. |
 | [`design/`](design/) | HTML visual explorations |
@@ -478,7 +478,7 @@ The extension has its own hands-on reference in [`extension/README.md`](extensio
 | 2 · GazeShop | [`demo/`](demo/) | A Python eye tracker (EyeTrax), YOLO to find controls, and Holo3 to rank the next four actions on a mock shop. |
 | 3 · Full-screen board | [`drafts/glance-demo`](drafts/glance-demo/), [`packages/glance-ui`](packages/glance-ui/) | Gaze fully in the browser with WebEyeTrack, an Ask and Tell board, several languages, voice and sound. The gesture grammar and the design system came from here. |
 | 4 · The extension | [`extension/`](extension/) | The same ideas as a side panel and a page overlay, with Holo agents that act on real sites and Voxtral voice. |
-| 5 · The redesign | [`extension/`](extension/), [`docs/redesign/`](docs/redesign/onboarding/README.md) | Setup in two clicks, the overlay rebuilt as React components in Hyperlegible Sans, yes and no as halves, feedback for closed eyes, a simulator and self-updating team builds. |
+| 5 · New setup and tile look | [`extension/`](extension/), [`docs/redesign/`](docs/redesign/onboarding/README.md) | Setup in two clicks, the overlay rebuilt as React components in Hyperlegible Sans, yes and no as halves, feedback for closed eyes, a simulator and self-updating team builds. |
 
 <details>
 <summary>Earlier prototype: the full-screen Ask/Tell board</summary>
@@ -519,9 +519,9 @@ Before the extension we built a full-screen board for asking and telling, with a
 - It works on websites only and not on the rest of the computer. Chrome's own pages and the Web Store cannot be scripted.
 - Holo can be slow or wrong on unfamiliar pages. On the free tier rate limits add waits, which the panel shows.
 - Screenshots go to H Company and audio goes to Mistral while you use those features.
-- The redesigned setup has so far been checked in the simulator with a stand-in camera. A pass in real Chrome with a real camera is still to do (see [`docs/redesign/onboarding`](docs/redesign/onboarding/README.md)).
+- The new setup flow has so far been checked in the simulator with a stand-in camera. A pass in real Chrome with a real camera is still to do (see [`docs/redesign/onboarding`](docs/redesign/onboarding/README.md)).
 - The main view after setup is still crowded: Off, Test and Use, the 4 or 9 switch, refresh, typing and the microphone.
-- It is installed with Load unpacked and is not in the Chrome Web Store yet. The packaged zip is older than the redesign (see [Install the packaged build](#install-the-packaged-build)).
+- It is installed with Load unpacked and is not in the Chrome Web Store yet. The packaged zip is older than the new setup and tile look (see [Install the packaged build](#install-the-packaged-build)).
 
 ## Glossary
 
