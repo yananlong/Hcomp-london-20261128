@@ -60,7 +60,7 @@ function typeTimes(text: string, start: number, seed: number) {
 // ——— Timeline (frames at 30 fps), built in order ———
 type Line = { text: string; at: number; times: number[] };
 type Note = { open: number; close: number; lines: Line[] };
-const POP = 6, CARET_WAIT = 3, HOLD = 15, SELECT = 8, CLOSE = 7;
+const POP = 6, CARET_WAIT = 3, HOLD = 20, SELECT = 8, CLOSE = 7;
 const F = (() => {
   let t = 4;
   const notes: Note[] = [];
