@@ -1,6 +1,6 @@
 /* Glance page overlay. Values come from tokens.css. One section per component. */
 :host { all: initial; }
-* { box-sizing: border-box; margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; margin: 0; font-family: var(--font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 .layer { position: fixed; inset: 0; pointer-events: none; }
 .surface { background: var(--surface); color: var(--text); box-shadow: var(--shadow-surface); }
 
@@ -99,8 +99,9 @@
    in light there is, so it comes through closed eyelids. One flash per selection, never repeated. */
 .eyes-dim { background: #000; opacity: 0; transition: opacity .12s var(--ease); }
 .eyes-dim[data-on] { opacity: calc(.95 - var(--p, 0) * .23); transition: opacity .12s linear; }
-.eyes-flash { background: #FFFDF9; opacity: 0; animation: eyes-flash .34s linear both; }
-@keyframes eyes-flash { 0% { opacity: 0; } 5% { opacity: 1; } 25% { opacity: 1; } 100% { opacity: 0; } }
+/* Straight to full white, held for a quarter of a second, then a softer fade: 0.7 s in all. */
+.eyes-flash { background: #FFFFFF; opacity: 0; animation: eyes-flash .7s linear both; }
+@keyframes eyes-flash { 0% { opacity: 0; } 3% { opacity: 1; } 36% { opacity: 1; animation-timing-function: cubic-bezier(.5, 1, .89, 1); } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   /* Softer for anyone who asks for less motion: a gentle glow, no sharp step. Overrides the global 1ms rule below. */
   .eyes-flash { animation: eyes-glow .45s ease-out both !important; }
@@ -108,16 +109,25 @@
 }
 
 /* ── Commit ── the moment a choice is made, borrowed from how menus confirm a pick:
-   1. the chosen tile presses in and springs back, like a button under a finger;
-   2. it blinks once, like a macOS menu item before the menu closes;
+   1. the chosen tile gives a small press and springs back, soft enough to be felt more than seen;
+   2. with the eyes open, it blinks once, like a macOS menu item before the menu closes;
    3. every other tile steps back, so the choice is the only thing left on screen.
-   Plays the same with eyes open (dwell) and closed (it is what you see when you open them). */
-.gaze-grid[data-committed] .tile[data-state="armed"], .gaze-grid[data-committed] .tile[data-state="picked"] { animation: commit-press .22s var(--ease) both; }
-@keyframes commit-press { 0% { scale: 1; } 30% { scale: .96; } 70% { scale: 1.008; } 100% { scale: 1; } }
+   Picked with the eyes shut (data-flashed), the white flash comes first: the settle waits until it lifts,
+   or it would play unseen under the white. */
+.gaze-grid[data-committed] .tile[data-state="armed"], .gaze-grid[data-committed] .tile[data-state="picked"] { animation: commit-press .42s linear both; }
+.gaze-grid[data-committed][data-flashed] .tile[data-state="armed"], .gaze-grid[data-committed][data-flashed] .tile[data-state="picked"] { animation-delay: .33s; }
+@keyframes commit-press {
+  0% { scale: 1; animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  32% { scale: .972; animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  72% { scale: 1.006; animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  100% { scale: 1; }
+}
 .tile::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; background: #fff; opacity: 0; pointer-events: none; }
 .gaze-grid[data-committed] .tile[data-state="armed"]::after, .gaze-grid[data-committed] .tile[data-state="picked"]::after { animation: commit-blink .18s linear both; }
 @keyframes commit-blink { 0% { opacity: 0; } 10% { opacity: .92; } 35% { opacity: .92; } 100% { opacity: 0; } }
+.gaze-grid[data-committed][data-flashed] .tile::after { animation: none; }
 .gaze-grid[data-committed] .tile:not([data-state="armed"]):not([data-state="picked"]) { opacity: .28; scale: .985; transition: opacity .14s var(--ease), scale .14s var(--ease); }
+.gaze-grid[data-committed][data-flashed] .tile:not([data-state="armed"]):not([data-state="picked"]) { transition: opacity .33s cubic-bezier(.33, 1, .68, 1) .27s, scale .33s cubic-bezier(.33, 1, .68, 1) .27s; }
 @media (prefers-reduced-motion: reduce) {
   .gaze-grid[data-committed] .tile { animation: none !important; scale: 1 !important; }
   .gaze-grid[data-committed] .tile::after { animation: none !important; }

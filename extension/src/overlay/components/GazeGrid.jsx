@@ -23,6 +23,7 @@ export function GazeGrid({ cols, rows, tiles, visible, looking = -1, progress = 
       data-density={densityOf(cols, rows)}
       data-skin={skin}
       data-committed={selection?.state ? "" : undefined}
+      data-flashed={selection?.state && selection.flashed ? "" : undefined}
       style={{ gridTemplateColumns: `repeat(${cols},1fr)`, gridTemplateRows: `repeat(${rows},1fr)`, ...(accent ? { "--look": accent } : null) }}
     >
       {Array.from({ length: count }, (_, i) => {

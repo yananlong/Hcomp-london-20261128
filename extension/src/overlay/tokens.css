@@ -1,6 +1,7 @@
 /* Glance design tokens. Change the look here; the components only use these names. */
 :host {
-  /* Type. Hyperlegible Sans: Inter with Atkinson-style letter shapes, so I, l and 1 or O and 0 never look alike. */
+  /* Type. Hyperlegible Sans: Inter with Atkinson-style letter shapes, so I and l never look alike.
+     Figures are tabular (overlay.css), which draws a plain 0: the slashed one flickered like a glitch in motion. */
   --font-sans: "Hyperlegible Sans", system-ui, -apple-system, sans-serif;
 
   /* Neutrals */

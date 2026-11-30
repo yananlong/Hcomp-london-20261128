@@ -107,7 +107,7 @@ function Main({ s, update }) {
   const [menuHidden, setMenuHidden] = useState(false);
   const lastTriple = useRef(0);
   const gaze = useGaze({
-    grid: s.grid, onSelect, sound: true,
+    grid: s.grid, onSelect, sound: true, soundStyle: "pick",
     onTripleBlink: () => { lastTriple.current = performance.now(); voicePromptRef.current(); },
     modelBaseUrl: chrome.runtime.getURL(""),
     // The fixation dead-zone is in this panel's pixels; scale it to the page the user looks at.

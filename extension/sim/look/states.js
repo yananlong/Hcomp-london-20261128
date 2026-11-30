@@ -15,16 +15,28 @@ const icons=SET==='emoji'?undefined:{yes:I('yes'),no:I('no')};
 const LOOK=QS.get('look'), SKIN=QS.get('skin')||'glass';
 const G=(mode='actions')=>send({type:'grid',visible:true,grid:N,cols:COLS,rows:ROWS,mode,labels:mode==='confirm'?[]:LABELS,confirmText:'Save Lisbon to your reading list',accent:LOOK?'#'+LOOK:null,skin:SKIN});
 
-// Sound: a soft rising tone while a tile fills, a tick when the highlight moves, a chime on select.
-let ac=null, osc=null, gain=null;
-const audioOn=()=>{if(!ac){try{ac=new AudioContext()}catch{}}; ac&&ac.resume(); const n=[...document.querySelectorAll('*')].find(e=>e.shadowRoot)?.shadowRoot.getElementById('snd'); n&&(n.textContent=HINT)};
+// Sound, as in the extension and the launch film (packages/react-gaze/src/pickSound.ts): a tick when the highlight moves,
+// a build-up while a tile fills (ticks speeding up over a rising swell and hum) that peaks as the pick lands, then a confirm click.
+let ac=null, noise=null, build=null;
+const audioOn=()=>{if(!ac){try{ac=new AudioContext();noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}catch{}}; ac&&ac.resume(); const n=[...document.querySelectorAll('*')].find(e=>e.shadowRoot)?.shadowRoot.getElementById('snd'); n&&(n.textContent=HINT)};
 const HINT='Arrow keys move your eyes. Enter closes them and picks (dark, then flash). The mouse and Space work too.';
 const blip=(f,d=.06,v=.05,t0=0)=>{if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;o.type='sine';o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d+.02)};
-const tone=(p)=>{if(!ac)return;if(p<=0){if(osc){gain.gain.setTargetAtTime(.0001,ac.currentTime,.03);const o=osc;setTimeout(()=>o.stop(),200);osc=null}return}
- if(!osc){osc=ac.createOscillator();gain=ac.createGain();osc.type='sine';osc.connect(gain);gain.connect(ac.destination);gain.gain.value=.0001;osc.start()}
- osc.frequency.setTargetAtTime(300+p*420,ac.currentTime,.02);gain.gain.setTargetAtTime(.035,ac.currentTime,.03)};
-const click=()=>{if(!ac)return;const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.03,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,6);const g=ac.createGain();g.gain.value=.5;n.buffer=b;n.connect(g);g.connect(ac.destination);n.start()};
-const chime=()=>{tone(0);click();blip(660,.07,.08,.01);blip(990,.1,.08,.06)};
+const buildUp=(ms)=>{if(!ac||ms<60)return;stopBuild(true);if(!noise){noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ const t0=ac.currentTime,D=ms/1000,end=t0+D,out=ac.createGain(),nodes=[];out.gain.value=.5;out.connect(ac.destination);
+ const n=Math.max(4,Math.min(12,Math.round(D/.075)));for(let k=0;k<n;k++){const u=k/n,t=t0+.01+(D-.03)*u**.7,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=900*(2200/900)**u;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12*(.35+.65*u**1.4),t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.018);o.connect(g).connect(out);o.start(t);o.stop(t+.03);nodes.push(o)}
+ const src=ac.createBufferSource(),bp=ac.createBiquadFilter(),sg=ac.createGain();src.buffer=noise;src.loop=true;bp.type='bandpass';bp.Q.value=3.2;bp.frequency.setValueAtTime(350,t0);bp.frequency.exponentialRampToValueAtTime(4200,end);sg.gain.setValueAtTime(.0001,t0);sg.gain.exponentialRampToValueAtTime(.35,end);src.connect(bp).connect(sg).connect(out);src.start(t0);src.stop(end+.01);nodes.push(src);
+ const hum=ac.createOscillator(),hg=ac.createGain();hum.setPeriodicWave(ac.createPeriodicWave(new Float32Array([0,0,0,0]),new Float32Array([0,1,.5,.25])));hum.frequency.setValueAtTime(110,t0);hum.frequency.exponentialRampToValueAtTime(165,end);hg.gain.setValueAtTime(.02,t0);hg.gain.linearRampToValueAtTime(.1,end);hum.connect(hg).connect(out);hum.start(t0);hum.stop(end+.01);nodes.push(hum);
+ out.gain.setValueAtTime(.5,end-.006);out.gain.linearRampToValueAtTime(0,end);
+ build={stop(fade){const now=ac.currentTime;out.gain.cancelScheduledValues(now);out.gain.setValueAtTime(out.gain.value,now);out.gain.linearRampToValueAtTime(0,now+(fade?.04:.006));nodes.forEach(x=>{try{x.stop(now+.06)}catch{}})}}};
+const stopBuild=(fade=true)=>{build&&build.stop(fade);build=null};
+const confirmSnd=()=>{if(!ac)return;stopBuild(false);const t=ac.currentTime+.005,out=ac.createGain();out.gain.value=.55;out.connect(ac.destination);
+ const c=ac.createBufferSource(),hp=ac.createBiquadFilter(),cg=ac.createGain();c.buffer=noise;hp.type='highpass';hp.frequency.value=2500;cg.gain.setValueAtTime(.9,t);cg.gain.exponentialRampToValueAtTime(.0001,t+.004);c.connect(hp).connect(cg).connect(out);c.start(t);c.stop(t+.01);
+ const th=ac.createOscillator(),tg=ac.createGain();th.frequency.setValueAtTime(180,t);th.frequency.exponentialRampToValueAtTime(55,t+.07);tg.gain.setValueAtTime(.0001,t);tg.gain.exponentialRampToValueAtTime(.8,t+.003);tg.gain.exponentialRampToValueAtTime(.0001,t+.16);th.connect(tg).connect(out);th.start(t);th.stop(t+.18);
+ [[0,1320,.3],[.055,1980,.34]].forEach(([dt,f,a])=>[[1,a,.13],[2.76,a*.3,.04]].forEach(([m,amp,dec])=>{const o=ac.createOscillator(),g=ac.createGain(),s=t+dt;o.frequency.value=f*m;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(amp,s+.002);g.gain.exponentialRampToValueAtTime(.0001,s+dec*5);o.connect(g).connect(out);o.start(s);o.stop(s+dec*5+.02)}))};
+// The build-up starts when a fill starts and is fitted to the time left; it stops if the fill is abandoned.
+let building=false;
+const tone=(p,left)=>{if(p<=0){if(building){stopBuild();building=false}return}if(!building&&noise!==undefined){building=true;buildUp(left)}};
+const chime=()=>{building=false;confirmSnd()};
 
 // Try it: the mouse stands in for your eyes. Rest on a tile to dwell; hold Space to blink.
 const DWELL=1300, BLINK=600, SETTLE=140;
@@ -52,9 +64,10 @@ function tryIt(){
     if(cand!==cur&&now-candAt>SETTLE){cur=cand;curAt=now;if(cur!==done)done=-1;if(cur>=0)blip(1400,.03,.025)}
     let p=0;
     const shut=space||(enterAt>0&&cur===kb);
-    if(cur>=0&&cur!==done){p=enterAt&&cur===kb?Math.min(1,(now-enterAt)/ENTER_BLINK):space?Math.min(1,(now-spaceAt)/BLINK):kb>=0?0:Math.min(1,(now-curAt)/DWELL)}
+    let total=DWELL;
+    if(cur>=0&&cur!==done){total=enterAt&&cur===kb?ENTER_BLINK:space?BLINK:DWELL;p=enterAt&&cur===kb?Math.min(1,(now-enterAt)/ENTER_BLINK):space?Math.min(1,(now-spaceAt)/BLINK):kb>=0?0:Math.min(1,(now-curAt)/DWELL)}
     if(cur>=0&&cur!==done&&p>=1){send({type:'gaze',x:gx(),y:gy(),cell:cur,blink:1,closed:shut});done=cur;enterAt=0;send({type:'select',cell:cur,armed:false});chime();p=0}
-    else tone(p);
+    else tone(p,(1-p)*total);
     send({type:'gaze',x:gx(),y:gy(),cell:cur,blink:p,closed:shut&&p>0});
     requestAnimationFrame(loop)})();
   const n=document.createElement('div');n.id='snd';n.textContent='Click once to turn on sound. '+HINT;n.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483647;font:500 13px "Hyperlegible Sans",system-ui;background:#000;color:#fff;padding:8px 12px;border-radius:6px;pointer-events:none';root.appendChild(n);
