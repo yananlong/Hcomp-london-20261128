@@ -16,6 +16,8 @@ Built at the H Company hackathon in London on 28 November 2026.
 
 <sub>The page is a made-up demo site. Every overlay and panel image in this README is the real extension code rendered in headless Chrome.</sub>
 
+**Launch film (47 s):** [watch it here](docs/video/glance-launch-16x9.mp4). It's made in Remotion from the real Glance board, in `video/`.
+
 ---
 
 ## Why we built it
