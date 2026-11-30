@@ -8,8 +8,9 @@ import { Img, staticFile } from "remotion";
 // The font, photo and logo live in public/strainline/, which is gitignored: local only, never pushed.
 
 export const T = {
-  mint: "#00a88f",
-  mintDark: "#006f68",
+  // Strainline's own brand colour: a cobalt blue, far from Glance's jade and pink, so the two never read as one.
+  mint: "#2f3fe0",
+  mintDark: "#1c27a6",
   ink: "#192325",
   sub: "#3f4b4e",
   muted: "#5b6466",
@@ -23,11 +24,11 @@ export const T = {
   bannerLine: "#78a3ff",
   bannerInk: "#502e00",
   sky: "#ebf2ff",
-  mintTint: "#e2f6f0",
-  goodBg: "#e1fbd7",
-  goodLine: "#73db5e",
-  goodEdge: "#11ac23",
-  goodInk: "#0c732b",
+  mintTint: "#eceeff",
+  goodBg: "#eef0ff",
+  goodLine: "#aab3fb",
+  goodEdge: "#2f3fe0",
+  goodInk: "#1c27a6",
   lner: "#ce132e",
   shadowFlying: "0px 4px 16px 0px rgba(25,35,37,.12), 0px 0px 4px 0px rgba(25,35,37,.12)",
   shadowLifting: "0px 2px 6px 0px rgba(25,35,37,.12), 0px 0px 4px 0px rgba(25,35,37,.12)",
@@ -284,5 +285,83 @@ export function ConfirmedPage() {
         </div>
       ))}
     </Shell>
+  );
+}
+
+// ——— Pieces of the booking, out of the page ———
+// For the film's "Glance does the clicking" collage: the same parts as the pages above, each on its own.
+// `focus` draws the field's focus ring and `caret` the text cursor while Glance types.
+
+function Caret() {
+  return <span style={{ display: "inline-block", width: 2, height: 22, marginLeft: 2, background: T.ink, verticalAlign: "-4px" }} />;
+}
+
+function FieldLine({ label, value, placeholder, focus, caret, h = 56 }: { label: string; value?: string; placeholder?: string; focus?: boolean; caret?: boolean; h?: number }) {
+  return (
+    <div style={{ position: "relative", height: h, background: T.field, fontSize: 16, lineHeight: "24px", boxShadow: focus ? `inset 0 0 0 2px ${T.mint}` : undefined, borderRadius: focus ? 4 : 0 }}>
+      <span style={{ ...abs(16, (h - 24) / 2), color: T.sub }}>{label}</span>
+      <span style={{ ...abs(98, (h - 24) / 2), color: value ? T.ink : T.sub, fontWeight: value ? 600 : 400, whiteSpace: "nowrap" }}>
+        {value || (focus ? "" : placeholder)}{focus && caret && <Caret />}
+      </span>
+    </div>
+  );
+}
+
+export function PieceFromTo({ from, to, focus, caret }: { from?: string; to?: string; focus?: "from" | "to"; caret?: boolean }) {
+  return (
+    <div style={{ width: 352, border: `1px solid ${T.line}`, borderRadius: 4, overflow: "hidden", fontFamily: T.sys, background: T.field }}>
+      <FieldLine label="From" value={from} placeholder="City or station" focus={focus === "from"} caret={caret} />
+      <div style={{ height: 1, margin: "0 16px", background: T.line }} />
+      <FieldLine label="To" value={to} placeholder="City or station" focus={focus === "to"} caret={caret} />
+    </div>
+  );
+}
+
+export function PieceOut({ value, focus }: { value?: string; focus?: boolean }) {
+  return (
+    <div style={{ width: 352, border: `1px solid ${T.line}`, borderRadius: 4, overflow: "hidden", fontFamily: T.sys }}>
+      <FieldLine label="Out" value={value ?? "Sat 14 Dec • 11:30"} focus={focus} />
+    </div>
+  );
+}
+
+export function PiecePassengers({ set, focus }: { set?: boolean; focus?: boolean }) {
+  return (
+    <div style={{ position: "relative", width: 352, height: 64, background: T.field, border: `1px solid ${T.line}`, borderRadius: 4, boxSizing: "border-box", fontFamily: T.sys, boxShadow: focus ? `inset 0 0 0 2px ${T.mint}` : undefined }}>
+      <svg style={abs(19, 19)} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={T.ink} strokeWidth="1.6"><circle cx="14" cy="7" r="3.2" /><path d="M8.5 20v-3.5a5.5 5.5 0 0 1 11 0V20z" /><circle cx="7" cy="9.5" r="2.4" /><path d="M3.5 20v-2.5a3.5 3.5 0 0 1 4-3.4" /></svg>
+      <div style={{ ...abs(97, 7), fontSize: 16, lineHeight: "24px", fontWeight: 600, color: T.ink }}>1 adult</div>
+      <div style={{ ...abs(97, 31), fontSize: 14, lineHeight: "20px", color: set ? T.ink : T.sub }}>{set ? "Disabled Persons Railcard" : "Add railcards"}</div>
+      <svg style={abs(304, 16)} width="32" height="32" viewBox="0 0 32 32"><path d="M13 10l6 6-6 6" stroke={T.ink} strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </div>
+  );
+}
+
+export function PieceButton({ label, w = 352, press = 1 }: { label: string; w?: number; press?: number }) {
+  return (
+    <div style={{ width: w, height: 48, borderRadius: 4, background: press < 1 ? T.mintDark : T.mint, display: "grid", placeItems: "center", fontFamily: T.tl, fontWeight: 700, fontSize: 20, color: "#fff", transform: `scale(${press})` }}>{label}</div>
+  );
+}
+
+export function PieceJourney({ selected }: { selected?: boolean }) {
+  return (
+    <div style={{ position: "relative", width: 760, height: 92, fontFamily: T.sys, color: T.ink }}>
+      <div style={{ position: "absolute", left: -250, top: 0 }}>
+        <Journey y={0} dep="09:30" arr="11:24" meta="1h 54m · Direct" price="£41.60" tag="Fastest" selected={selected} />
+      </div>
+    </div>
+  );
+}
+
+export function PieceAssist({ on }: { on?: boolean }) {
+  return (
+    <div style={{ display: "flex", gap: 14, alignItems: "flex-start", width: 440, padding: "14px 16px", borderRadius: 4, boxSizing: "border-box", fontFamily: T.sys, background: on ? T.goodBg : "#fff", border: `1px solid ${on ? T.goodLine : T.line}` }}>
+      <div style={{ flex: "none", width: 24, height: 24, marginTop: 1, borderRadius: 4, boxSizing: "border-box", border: on ? 0 : `2px solid ${T.sub}`, background: on ? T.mint : "#fff", display: "grid", placeItems: "center" }}>
+        {on && <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+      </div>
+      <div style={{ fontSize: 16, lineHeight: "22px", color: T.ink }}>
+        <b>Add Passenger Assist</b>
+        <div style={{ fontSize: 14, lineHeight: "20px", color: T.sub, marginTop: 2 }}>A ramp, and someone to meet you at King's Cross and York. Free.</div>
+      </div>
+    </div>
   );
 }
