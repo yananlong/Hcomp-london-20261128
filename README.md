@@ -40,6 +40,8 @@ Built at the H Company hackathon in London on 28 November 2026, where it placed 
 
 [Why we built it](#why-we-built-it) · [What Glance does](#what-glance-does) · [Tech stack](#tech-stack) · [How it works for the user](#how-it-works-for-the-user) · [Design language](#design-language) · [Under the hood](#under-the-hood) · [Build it, run it, test it](#build-it-run-it-test-it) · [Repository map](#repository-map) · [How the project grew](#how-the-project-grew) · [Credits and team](#credits-and-team) · [Limits](#limits) · [Glossary](#glossary)
 
+**Launch film (47 s):** [watch it here](docs/video/glance-launch-16x9.mp4). It's made in Remotion from the real Glance board, in `video/`.
+
 ---
 
 ## Why we built it
