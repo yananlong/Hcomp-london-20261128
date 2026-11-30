@@ -86,9 +86,11 @@ const F = (() => {
   const clicksEnd = clicks[7] + 12;
   t = clicksEnd + 8;
   // Sources: WHO spinal cord injury fact sheet (over 15 million people); stroke, ALS and MS often take hand function too.
-  note(["Over 15 million people live with a spinal cord injury.", "Millions more with stroke, ALS or MS.", "For many, the web is out of reach."]);
-  note(["With Glance, your eyes are enough."]);
-  note(["Set it up once: follow the dot."]);
+  // One note, retyped line by line (select all, type over). A note only closes when Chrome has something to show next.
+  note([
+    "Over 15 million people live with a spinal cord injury.", "Millions more with stroke, ALS or MS.", "For many, the web is out of reach.",
+    "With Glance, your eyes are enough.", "Set it up once: follow the dot.",
+  ]);
   const hops = Array.from({ length: 5 }, (_, k) => t + 6 + k * 10);
   const calEnd = hops[4] + 12;
   t = calEnd + 6;
