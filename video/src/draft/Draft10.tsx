@@ -11,8 +11,8 @@ import { FILLED, HomePage, ResultsPage, STRAINLINE_TITLE, STRAINLINE_URL, Strain
 // The 10-second draft: Glance used for real, on the page, and the camera is the eye.
 // Once the board is open, the camera zooms in and moves the way eyes do: a quick saccade to each choice
 // with a tiny overshoot, a slow living drift while it rests, the card turning green as it lands (tick).
-// It visits all four, settles on Station help, the eyes close (page dark, rising tone), one warm flash
-// (click + chime), picked, then the camera pulls back out to the whole screen while Glance does the clicking.
+// It visits all four and settles on Station help, then pulls back out to the whole screen. Then the eyes
+// close (page dark, rising tone), one warm flash (click + chime), picked, and Glance does the clicking.
 // The caption's Glance eye looks where the camera looks, and shuts with the user.
 
 const WIN = { x: 150, y: 62, w: 1620, h: 870 };
@@ -24,15 +24,15 @@ const HELP = 2;
 // Frames at 30 fps.
 const F = {
   type1: 4, blink1: 24, blink2: 31, open: 38,
-  type2: 48, type3: 110, close: 122, flash: 150, type4: 156,
-  out: 170, hide: 184, fill: 190, type5: 194, results: 214,
-  cut: 252,
+  type2: 48, back: 110, type3: 114, close: 128, flash: 156, type4: 162,
+  hide: 178, fill: 184, type5: 188, results: 208,
+  cut: 250,
 };
 // The eye's path: which card, and when the saccade starts. Find trains → Change date → My tickets → Station help.
 const GAZE: [number, number][] = [[0, 48], [1, 64], [3, 80], [HELP, 96]];
 const LAND = 3; // frames after a saccade starts that the card counts as looked at
 
-const ZOOM = 1.85, PICK_ZOOM = 1.98;
+const ZOOM = 1.85;
 const ramp = (f: number, a: number, b: number) => interpolate(f, [a, b], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
@@ -44,8 +44,8 @@ const SACCADE = { damping: 17, stiffness: 300, mass: 0.55 }; // fast, a hair of 
 const KEYS: Key[] = [
   [0, 960, 540, 1, SACCADE],
   ...GAZE.map(([i, t], k): Key => [t, CENTRE[i][0], CENTRE[i][1] + LIFT, ZOOM, k === 0 ? { damping: 16, stiffness: 150, mass: 0.8 } : SACCADE]),
-  [F.close, CENTRE[HELP][0], CENTRE[HELP][1] + LIFT, PICK_ZOOM, { damping: 26, stiffness: 40, mass: 1 }], // a slow lean-in while the eyes are shut
-  [F.out, 960, 540, 1, { damping: 22, stiffness: 95, mass: 0.9 }], // pull back out to the whole screen
+  // Back out to the whole screen before the eyes close, so the dark, the flash and the pick are seen in full.
+  [F.back, 960, 540, 1, { damping: 24, stiffness: 110, mass: 0.9 }],
 ];
 
 function cameraAt(f: number, fps: number) {
