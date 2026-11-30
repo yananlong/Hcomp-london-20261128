@@ -89,7 +89,7 @@ const F = (() => {
   // One note, retyped line by line (select all, type over). A note only closes when Chrome has something to show next.
   note([
     "Over 15 million people live with a spinal cord injury.", "Millions more with stroke, ALS or MS.", "For many, the web is out of reach.",
-    "With Glance, your eyes are enough.", "Set it up once: follow the dot.",
+    "With Glance, you can use any website with only your eyes.", "Set it up once: follow the dot.",
   ]);
   const hops = Array.from({ length: 5 }, (_, k) => t + 6 + k * 10);
   const calEnd = hops[4] + 12;
