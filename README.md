@@ -8,7 +8,7 @@
 
 A Chrome extension · webcam eye tracking · [H Company Holo](https://hcompany.ai) agents · [Mistral Voxtral](https://mistral.ai) voice
 
-Built at the H Company hackathon in London on 28 November 2026. The setup and overlay redesign followed on 29 November.
+Built at the H Company hackathon in London on 28 November 2026, where it placed **3rd overall** and won a £500 prize.
 
 </div>
 
@@ -120,7 +120,7 @@ The old setup asked for two API keys before showing anything and took about ten 
 ### An agent run
 
 <details>
-<summary><b>The run, step by step</b> (screenshots from the 28 November build)</summary>
+<summary><b>The run, step by step</b> (screenshots from before the visual redesign)</summary>
 <br>
 
 These were taken before the visual redesign, so the tiles look different (white cards with corner marks). The order of events is the same, with two changes since: Yes and No are now two big halves rather than columns of small tiles, and stopping a run takes two long blinks.
@@ -414,7 +414,7 @@ You need an H Company key for suggestions and agents and a Mistral key for voice
 
 Unzip [`extension/release/glance.zip`](extension/release/glance.zip) and use **Load unpacked** on the unzipped folder. [`glance.crx`](extension/release/glance.crx) is the same build, signed, for managed installs.
 
-> **Note.** The checked-in zip and CRX are the 28 November build. They predate the 29 November setup and overlay redesign. To get the current look, build from source or use the simulator.
+> **Note.** The checked-in zip and CRX were built before the setup and overlay redesign. To get the current look, build from source or use the simulator.
 
 ### Try it without the extension
 
@@ -478,7 +478,7 @@ The extension has its own hands-on reference in [`extension/README.md`](extensio
 | 2 · GazeShop | [`demo/`](demo/) | A Python eye tracker (EyeTrax), YOLO to find controls, and Holo3 to rank the next four actions on a mock shop. |
 | 3 · Full-screen board | [`drafts/glance-demo`](drafts/glance-demo/), [`packages/glance-ui`](packages/glance-ui/) | Gaze fully in the browser with WebEyeTrack, an Ask and Tell board, several languages, voice and sound. The gesture grammar and the design system came from here. |
 | 4 · The extension | [`extension/`](extension/) | The same ideas as a side panel and a page overlay, with Holo agents that act on real sites and Voxtral voice. |
-| 5 · The redesign (29 Nov) | [`extension/`](extension/), [`docs/redesign/`](docs/redesign/onboarding/README.md) | Setup in two clicks, the overlay rebuilt as React components in Hyperlegible Sans, yes and no as halves, feedback for closed eyes, a simulator and self-updating team builds. |
+| 5 · The redesign | [`extension/`](extension/), [`docs/redesign/`](docs/redesign/onboarding/README.md) | Setup in two clicks, the overlay rebuilt as React components in Hyperlegible Sans, yes and no as halves, feedback for closed eyes, a simulator and self-updating team builds. |
 
 <details>
 <summary>Earlier prototype: the full-screen Ask/Tell board</summary>
