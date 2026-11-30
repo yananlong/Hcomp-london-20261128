@@ -23,3 +23,5 @@
 body { font-family: var(--sys); }
 body * { font-family: inherit; }
 body .gaze-grid, body .gaze-grid * { font-family: var(--font-sans); }
+/* Plain zeros: Hyperlegible Sans slashes 0 by default, which flickers like a glitch in motion. Its tabular figures are plain. */
+body .gaze-grid, body .gaze-grid * { font-variant-numeric: tabular-nums; }
