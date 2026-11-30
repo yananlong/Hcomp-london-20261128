@@ -40,6 +40,7 @@ const MENUS: Record<string, string[]> = {
   Chrome: ["File", "Edit", "View", "History", "Bookmarks", "Profiles", "Tab", "Window", "Help"],
   Messages: ["File", "Edit", "View", "Conversations", "Window", "Help"],
   Finder: ["File", "Edit", "View", "Go", "Window", "Help"],
+  Stickies: ["File", "Edit", "Font", "Note", "Arrange", "Window", "Help"],
 };
 
 export function MenuBar({ app = "Chrome", time = "Sat 14 Dec  09:41" }: { app?: string; time?: string }) {
@@ -82,7 +83,9 @@ export function AppIcon({ id, size }: { id: string; size: number }) {
   return <Img src={staticFile(`dock/${id}.png`)} style={{ width: size, height: size, display: "block" }} />;
 }
 
-const APPS = ["finder", "messages", "chrome", "settings"];
+const APPS = ["finder", "messages", "chrome", "stickies", "settings"];
+// Centre of each Dock icon on the 1920 × 1080 screen, for things that fly in and out of the Dock.
+export const DOCK_ICON = (id: string): [number, number] => [800 + 80 * APPS.indexOf(id), 1021];
 
 export function Dock({ running = ["finder", "chrome"], badge }: { running?: string[]; badge?: string }) {
   return (
