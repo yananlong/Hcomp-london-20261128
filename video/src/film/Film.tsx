@@ -100,7 +100,7 @@ const F = (() => {
   const back1 = g0 + 80;
   t = back1 + 10;
   note(["A long blink picks it."]);
-  const close1 = t + 4, flash1 = close1 + 28, hide1 = flash1 + 34;
+  const close1 = t + 4, flash1 = close1 + 28, hide1 = flash1 + 38;
   t = hide1 + 2;
   note(["Glance clicks and types for you."]);
   // Glance's cursor works through the real page; the camera rides on it.
@@ -249,9 +249,12 @@ function pickState(f: number, fps: number, b: Pick) {
   const holding = inRange(f, b.close, b.flash);
   const hold = holding ? (f - b.close) / (b.flash - b.close) : 0;
   const picked = f >= b.flash;
-  const pt = (f - b.flash) / (0.22 * fps);
-  const press = picked && pt <= 1 ? interpolate(pt, [0, 0.3, 0.7, 1], [1, 0.96, 1.008, 1]) : 1;
-  const rest = interpolate(f, [b.flash, b.flash + 4], [1, 0.28], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  // The settle: as the white lifts (about 10 frames in), the picked tile gives a small press and springs back,
+  // and the other tiles fall away. Soft and slow enough to be felt more than seen.
+  const SETTLE = 10;
+  const pt = (f - b.flash - SETTLE) / (0.42 * fps);
+  const press = pt >= 0 && pt <= 1 ? interpolate(pt, [0, 0.32, 0.72, 1], [1, 0.972, 1.006, 1], { easing: Easing.inOut(Easing.sin) }) : 1;
+  const rest = interpolate(f, [b.flash + SETTLE - 2, b.flash + SETTLE + 8], [1, 0.28], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
   const dim = holding ? Math.min(1, (f - b.close) / 4) * (0.95 - 0.23 * hold) : 0;
   // The flash: straight to full white, held for about a quarter of a second, then a slower fade (0.7 s in all).
   const ft = (f - b.flash) / (0.7 * fps);
