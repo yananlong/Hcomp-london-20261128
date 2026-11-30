@@ -8,13 +8,37 @@
 
 A Chrome extension · webcam eye tracking · [H Company Holo](https://hcompany.ai) agents · [Mistral Voxtral](https://mistral.ai) voice
 
-Built at the H Company hackathon in London on 28 November 2026.
+Built at the H Company hackathon in London on 28 November 2026. The setup and overlay redesign followed on 29 November.
 
 </div>
 
-![Glance over a hotel search page. Nine large tiles sit over the page and the one being looked at lifts as a white card. The side panel on the right lists the same nine actions, suggested by Holo.](docs/readme/glance-hero.jpg)
+![Glance over a Wikipedia article. Four large tiles (What can I do?, Search the site, Scroll down, Main button) sit over the blurred page. The side panel on the right lists the same four actions.](docs/redesign/onboarding/after/13-main-view.png)
 
-<sub>The page is a made-up demo site. Every overlay and panel image in this README is the real extension code rendered in headless Chrome.</sub>
+<sub>Glance's four-tile view with the side panel, rendered by the simulator in `extension/sim` with a stand-in for the camera.</sub>
+
+---
+
+## Glance in one minute
+
+| | |
+|---|---|
+| **What it is** | A Chrome extension. A side panel runs webcam eye tracking. A page overlay shows 4 or 9 big tiles over whatever site you are on. |
+| **Who it is for** | People who cannot use a mouse, keyboard or voice but still control their eyes and blinking. See [Why we built it](#why-we-built-it). |
+| **How you use it** | Look at a tile. Close your eyes for a moment (a long blink) to pick it, and again to start it. You never have to point at a small link. |
+| **What does the work** | An [H Company Holo](https://hcompany.ai) agent reads the page, suggests what you can do there, and then does it with real clicks and typing. It asks short questions when it needs details and always asks before it books, buys or sends. |
+| **Voice** | [Mistral Voxtral](https://mistral.ai) reads each step aloud, and turns a spoken task into text. |
+| **Privacy** | Eye tracking runs on the laptop. No camera video leaves it. |
+| **Status** | A working hackathon prototype. See [Limits](#limits) for what it cannot do yet. |
+
+**Try it.** There are three ways, from quickest to most complete:
+
+1. **No install.** Run the [simulator](#try-it-without-the-extension): the real panel and overlay in one browser tab, with the mouse as your gaze.
+2. **Load the extension.** [Build it from source](#build-it-run-it-test-it) and use *Load unpacked* in Chrome.
+3. **Team builds.** `npm run live` keeps your copy up to date with every push. See [Keep your copy up to date](#keep-your-copy-up-to-date).
+
+## Contents
+
+[Why we built it](#why-we-built-it) · [What Glance does](#what-glance-does) · [Tech stack](#tech-stack) · [How it works for the user](#how-it-works-for-the-user) · [Design language](#design-language) · [Under the hood](#under-the-hood) · [Build it, run it, test it](#build-it-run-it-test-it) · [Repository map](#repository-map) · [How the project grew](#how-the-project-grew) · [Credits and team](#credits-and-team) · [Limits](#limits) · [Glossary](#glossary)
 
 ---
 
@@ -24,9 +48,24 @@ Built at the H Company hackathon in London on 28 November 2026.
 
 **Our approach.** We turn the webcam a laptop already has into an eye tracker that runs inside the browser. Webcam gaze is coarse so we never ask the eyes to point. The page gets four or nine big tiles and a long blink picks one. H Company's Holo reads the page and suggests what you can do there. When you pick a tile Holo does the work with real clicks and typing. It asks short questions when it needs details and it always asks before it books or buys or sends.
 
-**The result.** Glance is a working Chrome extension. You calibrate once in about 40 seconds. After that a hotel search in Lisbon is a few looks and blinks. You answer the questions Holo asks about dates and guests and budget, you watch every step, and you say Yes or No before anything final.
+**The result.** Glance is a working Chrome extension. You set it up in about a minute and calibrate in about 40 seconds. After that a hotel search in Lisbon is a few looks and blinks. You answer the questions Holo asks about dates and guests and budget, you watch every step, and you say Yes or No before anything final.
 
 **The impact.** Glance gives people with limited hand function and speech independent access to the websites they already use. It runs on a standard laptop webcam, with no specialist eye-tracking hardware.
+
+---
+
+## What Glance does
+
+- **Sets up in two clicks, then by itself.** *Set up* and *Turn on camera* are the only clicks. Positioning, calibration and a practice pick follow hands-free. [Details below.](#setup)
+- **Turns gaze into a safe choice.** A look only highlights a tile. Picking takes a deliberate long blink, and starting an action takes a second one. A stray blink can never run anything.
+- **Suggests what you can do on the page.** Holo looks at a screenshot and a text summary of the current page and proposes 4 or 9 actions. Sites we have prepared (hotels, flights, shopping, video, maps and more) get better, scripted suggestions. Without a key the panel falls back to hand-written presets.
+- **Does the task for you.** The agent clicks, types, scrolls, drags and navigates in your real tab, through the Chrome DevTools Protocol. A ghost cursor and a status pill show each action before it happens.
+- **Asks instead of guessing.** For open-ended tasks Holo asks 3 to 5 short questions first, and your answers become tiles you can pick with a blink. Before anything that cannot be undone it asks Yes or No. Yes is the left half of the screen and No is the right half.
+- **Lets you speak a task.** Blink three times, say what you want, and Glance reads it back for a Yes or No before it runs.
+- **Gives feedback you can sense with your eyes shut.** Closing your eyes dims the screen, and a pick ends with one soft flash. Eyelids let light through, so you know the blink counted. [More on this.](#design-language)
+- **Plays simple games.** Tiles for Tetris, Subway Surfers and Temple Run press the keys directly, with no agent in the loop, so a single blink feels instant.
+- **Runs without the extension.** A simulator shows the real panel and overlay in a tab. The mouse is the gaze and Space closes the eyes.
+- **Updates itself for the team.** `npm run live` pulls new commits and rebuilds, and Chrome reloads the extension when the panel is closed.
 
 ---
 
@@ -42,79 +81,106 @@ webcam ──► MediaPipe + WebEyeTrack ──► gaze grid + long blink ──
 | Part | What it does | Built with |
 |---|---|---|
 | **Vision** | Finds where you look with the laptop's own webcam. It runs on the laptop, so no video leaves it. | [MediaPipe](https://ai.google.dev/edge/mediapipe) Face Landmarker finds the eyes. [WebEyeTrack](https://github.com/RedForestAI/WebEyeTrack) and its BlazeGaze model turn them into a point on screen, running on TensorFlow.js. |
-| **Gaze grid** | Puts 4 or 9 big tiles over the page. Looking at a tile highlights it and a long blink picks it. | A content script that draws in a Shadow DOM. The One Euro filter keeps the gaze steady. |
+| **Gaze grid** | Puts 4 or 9 big tiles over the page. Looking at a tile highlights it and a long blink picks it. | A content script written as React components (shipped through Preact to stay small) that draws in a Shadow DOM. The One Euro filter keeps the gaze steady. |
 | **Agent** | Reads the page and suggests what you can do there. When you pick a tile it does the work step by step. | [H Company Holo](https://hcompany.ai) (Holo3.1 by default, Holo4 selectable). It clicks and types through the Chrome DevTools Protocol (`chrome.debugger`). |
 | **Voice** | Turns a spoken task into text and reads each step aloud. | [Mistral Voxtral](https://mistral.ai) transcription and text to speech. |
-| **App** | The side panel and the extension itself. | React 19, Vite 7 and Chrome Manifest V3. |
+| **App** | The side panel and the extension itself. | React 19, Vite 7 and Chrome Manifest V3. Type is Hyperlegible Sans. |
 
-The details, with diagrams, are in [Under the hood](#under-the-hood). Credits and licences are in [Stack and credits](#stack-and-credits).
+The details, with diagrams, are in [Under the hood](#under-the-hood). Credits and licences are in [Credits and team](#credits-and-team).
 
 ---
 
 ## How it works for the user
 
-Four gestures cover everything. A screen never reacts to raw gaze alone.
+### Gestures
+
+A few gestures cover everything. A screen never reacts to raw gaze alone.
 
 | Gesture | What it does |
 |---|---|
 | **Look** | Highlights a tile. Looking never acts. |
-| **Long blink** (about 0.4 s) | Arms the tile you are looking at. A second long blink on it runs it. During a run a long blink stops the agent. When Holo asks something it picks the answer. |
+| **Long blink** (about 0.4 s) | Arms the tile you are looking at. A second long blink on it runs it. When Holo asks a question, one long blink on an answer picks it. Tiles that press game keys fire on the first blink. |
+| **Two long blinks within 3 s** | Stops a running agent. One stray blink only shows a reminder. |
 | **Double blink** | Shows or hides the tiles so you can read the page. |
 | **Triple blink, then speak** | Starts a spoken task. Voxtral transcribes it and Glance reads it back for a Yes or No. |
 
+### Setup
+
+Setup takes two clicks, *Set up* and *Turn on camera*. After that it is hands-free, and the last step is a real pick made with the eyes.
+
+![The seven setup screens: Hello, Camera, Position, Calibrate, Retry only if poor, Practice with eyes, All set](docs/redesign/onboarding/flow-after.png)
+
 | | |
 |:--|:--|
-| <img src="docs/readme/flow-1-calibrate.jpg" alt="Calibration: the page is dimmed and a dot glides along a dotted route"><br>**1 · Calibrate.** A dot holds in the corners and glides along the edges and diagonals for about 40 s. Four quick checks then measure the fit. | <img src="docs/readme/flow-2-look.jpg" alt="The 3 by 3 grid over the page with the middle tile lifted as a white card"><br>**2 · Look.** Nine tiles cover the page. The tile you look at becomes a white lifted card. The tuner in the corner says if you sit too close. |
-| <img src="docs/readme/flow-3-arm.jpg" alt="The top-left tile is armed with a sand bar on its left edge and a progress ring"><br>**3 · Arm.** A long blink arms *Book a stay* and Glance reads it aloud. The ring fills while you hold the second long blink that runs it. | <img src="docs/readme/flow-4-ask.jpg" alt="Four answer tiles for the question: what budget per night"><br>**4 · Answer.** Holo asks for missing details with `ask_choice`. The answers become tiles so you pick one with a long blink. |
-| <img src="docs/readme/flow-5-run.jpg" alt="The agent cursor with a dark label points at See availability; a status pill at the top shows the current step"><br>**5 · Watch it run.** The tiles step aside. A ghost cursor and a status pill show each action before it happens. A long blink stops it. | <img src="docs/readme/flow-6-confirm.jpg" alt="Yes tiles in the left column and No tiles in the right column"><br>**6 · Confirm.** Before checkout Holo must ask with `ask_user`. Yes is the whole left column and No is the whole right column. |
-| <img src="docs/readme/flow-7-done.jpg" alt="The page with a status pill: ready at checkout, stopped before payment"><br>**7 · Done.** Holo reports back in one line. It stops before payment and never types passwords or card details. | <img src="docs/readme/flow-voice.jpg" alt="A listening pill with sound bars showing the transcribed task"><br>**Or say it.** A triple blink opens the microphone. Voxtral writes down the task and Glance asks Yes or No before it runs. |
+| <img src="docs/redesign/onboarding/after/06-calibrating.png" alt="Calibration: the page is dimmed, a black dot sits on the page and the side panel says Follow the dot above a progress ring"><br>**Calibrate.** The page dims and a black dot holds in the corners and glides along the edges and diagonals for about 40 s. Four quick checks then score the fit. | <img src="docs/redesign/onboarding/after/10-practice-eyes-closing.png" alt="Practice: the page is dark while the eyes are closed and the Finish setup tile does not fill"><br>**Eyes closing.** While you hold the blink only the screen dims. The tile does not fill, because your eyes are shut. |
+| <img src="docs/redesign/onboarding/after/11-practice-picked.png" alt="Practice: the Finish setup tile is filled green after the pick"><br>**Picked.** The screen flashes once and setup is saved. The tile you looked at is jade green. | <img src="docs/redesign/onboarding/after/13-main-view.png" alt="The main view: four tiles over the page and the side panel with Eyes set to Use"><br>**Use it.** Four or nine tiles sit over the page. The side panel lists the same actions with keycap numbers. |
+
+The old setup asked for two API keys before showing anything and took about ten clicks. The new one is the result of a review against Face ID and the iPhone Setup Assistant. Keys are asked for the first time an agent needs one. The before-and-after, with every screen, is in [`docs/redesign/onboarding`](docs/redesign/onboarding/README.md).
+
+### An agent run
 
 <details>
-<summary><b>The side panel</b> (Holo's suggestions and the run as a chat)</summary>
+<summary><b>The run, step by step</b> (screenshots from the 28 November build)</summary>
 <br>
 
-| Actions | A run, step by step |
+These were taken before the visual redesign, so the tiles look different (white cards with corner marks). The order of events is the same, with two changes since: Yes and No are now two big halves rather than columns of small tiles, and stopping a run takes two long blinks.
+
+| | |
 |:--|:--|
-| <img src="docs/readme/panel-actions.png" width="360" alt="The side panel with the Eyes card and nine action tiles with keycap numbers"> | <img src="docs/readme/panel-run.png" width="360" alt="The run card shows answered questions as chat bubbles, completed steps with green ticks and a Yes or No question"> |
-| Holo suggests 4 or 9 actions for the page in front of you. Each tile is a goal plus a step plan. You can also type or dictate a task. | Your answers are bubbles on the right. Each agent step is a quiet line with a tick. The final question waits for Yes or No by blink or by click. |
+| <img src="docs/readme/glance-hero.jpg" alt="Nine tiles over a hotel search page and the side panel listing the same nine actions suggested by Holo"><br>**Nine tiles.** Holo suggests nine actions for a hotel search page. The panel lists the same nine. | <img src="docs/readme/flow-3-arm.jpg" alt="The top-left tile is armed with a progress ring"><br>**Arm.** A long blink arms *Book a stay* and Glance reads it aloud. A second long blink runs it. |
+| <img src="docs/readme/flow-4-ask.jpg" alt="Four answer tiles for the question: what budget per night"><br>**Answer.** Holo asks for missing details with `ask_choice`. The answers become tiles and one long blink picks one. | <img src="docs/readme/flow-5-run.jpg" alt="The agent cursor with a dark label points at See availability; a status pill at the top shows the current step"><br>**Watch it run.** The tiles step aside. A ghost cursor and a status pill show each action before it happens. |
+| <img src="docs/readme/flow-6-confirm.jpg" alt="Yes tiles on the left and No tiles on the right"><br>**Confirm.** Before checkout Holo must ask with `ask_user`. Yes is the left side and No is the right side. | <img src="docs/readme/flow-7-done.jpg" alt="The page with a status pill: ready at checkout, stopped before payment"><br>**Done.** Holo reports back in one line. It stops before payment and never types passwords or card details. |
+| <img src="docs/readme/flow-voice.jpg" alt="A listening pill with sound bars showing the transcribed task"><br>**Or say it.** A triple blink opens the microphone. Voxtral writes down the task and Glance asks Yes or No before it runs. | <img src="docs/readme/panel-run.png" width="300" alt="The run card shows answered questions as chat bubbles, completed steps with green ticks and a Yes or No question"><br>**The run as a chat.** Your answers are bubbles. Each agent step is a quiet line with a tick. |
 
 </details>
 
-<details>
-<summary><b>First run</b> (onboarding in six steps)</summary>
-<br>
+### The side panel
 
-1. **Keys.** Paste an H Company key and a Mistral key. They are stored only in `chrome.storage.local`.
-2. **Camera.** A side panel cannot show the camera prompt so a one-off tab asks for access. A distance meter then helps you sit about an arm's length away.
-3. **Calibrate** on the page you have open. A black dot holds and glides and then four checks follow.
-4. **Test.** The grid appears and you try a few long blinks.
-5. **Try it on Booking.com.** Open the site and run *Find a hotel*, *Book a flight* or *Rent a car*. A *Sign in with Google* helper clicks the Google button and lets you choose the account. You type any password yourself.
-6. **Use.** Glance switches Eyes to *Use* and you start.
+The panel is where you set things up and where a run is logged. Everything in it can also be done with the eyes on the page.
 
-Voxtral reads every step aloud. The first two lines ship as pre-rendered Voxtral audio so the voice works before you have a key.
+| Control | What it does |
+|---|---|
+| **Eyes: Off · Test · Use** | *Off* hides the tiles. *Test* shows them and says *Selected* without running anything. *Use* makes picks run actions. |
+| **4 / 9** | Switches between a 2×2 and a 3×3 grid on the page and in the panel. Holo is asked again for that many actions. |
+| **Action tiles** | Holo's suggestions for the page in front of you. Each tile is a goal plus a step plan. Click one to run it without gaze. |
+| **⟳** | Ask Holo for fresh suggestions. |
+| **Text box and microphone** | Type a task or dictate it. |
+| **Run card** | A chat: your task, the plan, Holo's questions and your answers, each agent step live, a **Stop** button and the final answer. |
+| **Settings** | Keys, the agent and suggestion models, the step limit (default 40), the voice, the language, and **About me**, a profile the agent can use to fill forms. |
 
-</details>
+### Sites with prepared actions
+
+Holo writes the suggestions live for any page. These sites also have hand-written presets, which act as hints for Holo and as the fallback when there is no key.
+
+| Sites | What is prepared |
+|---|---|
+| **booking.com** | Scripted flows for **Find a hotel**, **Book a flight** and **Rent a car**. The panel asks each detail itself with fixed options, builds a precise task from the answers and stops before payment. |
+| **Shopping** (Amazon, eBay, Argos, John Lewis, Etsy, ASOS, IKEA and others) | Find a product, add it to the basket, go to checkout (it stops before paying), compare delivery options, sort by price or rating, and open order history. |
+| **YouTube · Reddit · Google Maps** | Scripted flows to find a video, find a thread or get directions. |
+| **chess.com · web.whatsapp.com · encodeclub.com** | Play the computer or open with e4 (a real drag), reply to chats (each asks before sending), fill in an application form from your profile. |
+| **Tetris · Subway Surfers · Temple Run** | Tiles that press the game's keys directly. |
+| **Anything else** | A generic set, plus whatever Holo suggests from the page. |
 
 ---
 
 ## Design language
 
-A calm utility style in the spirit of Taskk, Notion and Apple, in Glance's own palette and the [Inclusive Sans](https://fonts.google.com/specimen/Inclusive+Sans) font.
+A calm, near-monochrome utility style, set by Apple's setup screens and Vercel's black-and-hairline look. The type is Hyperlegible Sans, bundled with the extension, because its letter shapes keep I, l and 1 or O and 0 from looking alike.
 
-![Design tokens: canvas, panel, card and ink swatches; green, sand and red meaning colours; type samples; status chips; keycap numbers; status bars; the easing curve](docs/readme/design-tokens.png)
+The overlay sits on someone else's website and has to work on top of any page. Each tile is set like a small poster: a small caption over a very large title, with the words pushed to the outer edge of the screen so that two titles are never close together. The text stays black in every state, so contrast never drops.
 
 | Token | Value | Used for |
 |---|---|---|
-| Canvas | `#EDEBE6` | The warm grey ground of the panel and the dimmed page |
-| Panel | `#F7F6F3` | Cards on the canvas. Tone separates surfaces, never borders. |
-| Card | `#FFFFFF` | The selected tile, lifted with a soft shadow |
-| Ink | `#141414` | Primary buttons, your chat bubbles, corner marks, the agent's cursor label |
-| Go · yes · done | `oklch(62% .13 155)` | 3 to 4 px status bars and pastel chips only |
-| Armed · waiting | `oklch(62% .05 75)` | The sand bar on an armed tile |
-| No · stop · error | `oklch(61% .16 27)` | The No column, Stop and errors |
+| Ink and text | `#000000`, `#171717`, `#646464` | Titles, buttons, secondary text |
+| Surface | `#FFFFFF`, `#FAFAFA` | Tiles and cards. A hairline and a soft shadow separate them from the page. |
+| Look | `#29A383` (jade) | The whole tile you are looking at. 3.2:1 against the white tiles (WCAG 1.4.11 needs 3:1) and 6.7:1 with black text. |
+| Armed | `#FBDCEF` (pink) | The tile after a full blink |
+| Fill ramp | lime `#E2F0BD` to pink `#F6CEE7` | The progress fill that rises through a tile while a hold runs. Skipped while your eyes are shut. |
+| OK · danger | `#1F9D55` · `#DA2F35` | Success and error states |
+| Shape | 10 px tile radius, 8 px gap, 20 px inset | The grid |
 | Motion | `cubic-bezier(.2, .8, .2, 1)` | Every transition. No bounce. Respects `prefers-reduced-motion`. |
 
-![Close-ups of the overlay: a looked-at tile, an armed tile, a Yes tile, the agent status pill, the agent cursor label, the voice pill, the distance tuner and the calibration dot](docs/readme/design-components.png)
+The state colours come from Radix Colors v3. All tokens live in [`extension/src/overlay/tokens.css`](extension/src/overlay/tokens.css), and the components only use those names.
 
 ### Decisions and why
 
@@ -123,14 +189,15 @@ A calm utility style in the spirit of Taskk, Notion and Apple, in Glance's own p
 | Big tiles, 4 or 9 per screen | Webcam gaze is coarse, so we pick between regions and never point at small controls. |
 | A long blink picks, not dwell | People blink all the time, so dwell or a normal blink would misfire. A held 0.4 s blink is deliberate. |
 | Arm first, then confirm with a second long blink | One stray blink can never run an action. An armed tile disarms itself after 8 s. |
-| Yes is the left column and No the right | Left versus right is the most robust split a webcam tracker can make. |
+| Stopping needs two long blinks within 3 s | A stray blink must not kill a run, but Stop still has to be reachable with the eyes alone. |
+| Yes is the left half and No the right half | Left versus right is the most robust split a webcam tracker can make. A yes or no question is always two big halves, whatever grid is on screen. |
 | Holo asks before it books, buys or sends | The person stays in charge of anything that cannot be undone. Passwords and payment details are never typed. |
-| Calm and nearly colourless | The overlay sits on someone else's website and the user looks at it all day. |
-| The selected tile is a white lifted card, never a coloured ring | Lift and tone read clearly over any page without adding visual noise. |
+| Feedback you can see with your eyes shut | Eyelids let a little light through, mostly red. Colour is lost but a change of brightness across the screen still comes through. The screen goes dark when the hold starts, brightens with the timer and gives one warm flash when the choice is made. One flash per pick, never a strobe, and peach rather than saturated red. |
+| The page is blurred and washed out behind the grid | The tiles stand alone, over any website. |
+| Setup is two clicks, then hands-free | An eye-gaze tool should not need ten clicks. Keys wait until an agent needs one. |
+| The distance meter only appears when you need to move | It used to cover a tile the whole time. |
 | Every agent step is shown | A ghost cursor, a status pill and a chat log keep the user in control and able to stop. |
 | The tracker runs in the side panel | It survives page navigations and the camera permission is granted once for the extension. |
-| Inclusive Sans, small calm type, tiny uppercase labels | A typeface designed for legibility, with hierarchy from weight and size instead of colour. |
-| Keycap numbers on panel tiles | Each number maps a panel tile to the same place in the page grid. |
 
 ---
 
@@ -160,9 +227,10 @@ flowchart LR
   voice -- "speech and dictation" --> vox[("Mistral Voxtral")]
 ```
 
-- **Side panel.** Runs the camera, the tracker, the gesture logic and every API call. Gaze is mapped to page-viewport fractions so it lines up with the page and not the panel.
-- **content.js.** Draws on the page inside a closed Shadow DOM with `pointer-events: none`. The page never restyles the overlay and the agent's clicks pass through it. When the panel closes the overlay clears itself.
-- **cdp.js.** A small Playwright-style driver over `chrome.debugger`. CDP input events are trusted so they work on React apps and drag and drop.
+- **Side panel** (`extension/src/panel`). Runs the camera, the tracker, the gesture logic and every API call. Gaze is mapped to page-viewport fractions so it lines up with the page and not the panel.
+- **content.js** (`extension/src/overlay`). The overlay, built as React components and shipped as one self-running script. It draws inside a closed Shadow DOM with `pointer-events: none`. The page never restyles the overlay and the agent's clicks pass through it. When the panel closes the overlay clears itself.
+- **cdp.js**. A small Playwright-style driver over `chrome.debugger`. CDP input events are trusted so they work on React apps and drag and drop.
+- **Service worker** (`extension/public/background.js`). Opens the panel from the toolbar button and, for live builds, checks for a newer build.
 
 ### One agent run
 
@@ -175,7 +243,7 @@ sequenceDiagram
   participant T as Tab via CDP
   U->>P: second long blink on the armed tile
   P->>T: attach chrome.debugger
-  loop until answer, Stop or 25 steps
+  loop until answer, Stop or the step limit (40)
     P->>O: hide overlay for the screenshot
     P->>T: Page.captureScreenshot
     P->>H: task + history + last 3 screenshots + tools
@@ -184,7 +252,7 @@ sequenceDiagram
       P->>O: 2 to 4 answers as tiles
       U->>P: long blink on an answer
     else ask_user
-      P->>O: Yes column and No column
+      P->>O: Yes half and No half
       U->>P: long blink Yes or No
     else click, type_text, scroll, drag, key, navigate
       P->>O: ghost cursor and label
@@ -207,7 +275,7 @@ stateDiagram-v2
   Armed --> Running: long blink on the same tile
   Running --> Asking: Holo calls ask_choice or ask_user
   Asking --> Running: long blink on an answer
-  Running --> Looking: long blink stops it, or Holo answers
+  Running --> Looking: two long blinks within 3 s stop it, or Holo answers
   Looking --> Hidden: double blink
   Hidden --> Looking: double blink
   Looking --> Listening: triple blink
@@ -240,14 +308,15 @@ flowchart TB
 | Long blink | 400 ms, eyes closed with the face in view | `react-gaze/src/index.tsx` |
 | Cell used for a blink | Where you looked about 250 ms before the lids started to close | `index.tsx` |
 | Armed tile timeout | 8 s | `extension/src/panel/App.jsx` |
+| Stop a run | Two long blinks within 3 s | `App.jsx` |
 | Double blink | Two quick blinks and no third within 750 ms | `App.jsx` |
 | Triple blink | Each blink 50 to 350 ms, gaps under 650 ms, all within 1.8 s, then 1.5 s cooldown | `react-gaze/src/blinks.ts` |
 | Cell hysteresis | 5% of the screen around the current cell | `calibration.ts` |
 | 3 × 3 rows | Top row 40% tall, because gaze estimates sag and looking up is harder | `calibration.ts` |
 | Smoothing | One Euro filter plus a 22 px fixation dead-zone scaled to the page width | `filter.ts`, `App.jsx` |
 | Calibration holds | 700 ms settle and 900 ms capture per held dot. Checks are 450 + 450 ms. | `index.tsx` |
-| Distance tuner | Green within ±15% of the distance you calibrated at | `content.js` |
-| Agent | Up to 25 steps, last 3 screenshots kept, rate limits retried with back-off | `agent.js`, `hcompany.js` |
+| Distance tuner | Green within ±15% of the distance you calibrated at | `index.tsx`, `overlay/components/Feedback.jsx` |
+| Agent | Up to 40 steps by default (3 to 60 in Settings), last 3 screenshots kept, rate limits retried with back-off | `agent.js`, `hcompany.js`, `storage.js` |
 
 </details>
 
@@ -285,7 +354,7 @@ Holo also follows a few rules from the system prompt. It asks 3 to 5 short quest
 
 Hand-written presets for a few demo sites act as hints for Holo and as a fallback without a key. `tests/suggest-pages.mjs` runs the same prompt against live pages.
 
-On booking.com the hotel, flight and car tiles run scripted flows from `src/lib/flows.js`. The panel asks each detail itself with fixed options, builds a precise task and plan from the answers, and Holo still asks at the real forks such as which hotel or which fare.
+Some actions run scripted flows from `src/lib/flows.js` (hotel, flight and car on booking.com, plus shop, YouTube, Reddit and Maps). The panel asks each detail itself with fixed options, builds a precise task and plan from the answers, and Holo still asks at the real forks such as which hotel or which fare.
 
 </details>
 
@@ -302,7 +371,7 @@ On booking.com the hotel, flight and car tiles run scripted flows from `src/lib/
 | API keys | `chrome.storage.local` in your browser profile, never synced and never in shipped code |
 
 - MV3 forbids remote code, so the MediaPipe WASM, the face model and the BlazeGaze weights are bundled with the extension.
-- The test scripts read keys from a git-ignored `.env`. The CRX signing key `key.pem` is git-ignored too.
+- The test scripts read keys from a git-ignored `.env`. The CRX signing key `key.pem` and the local keys file `extension/src/lib/keys.local.js` are git-ignored too.
 
 </details>
 
@@ -314,7 +383,7 @@ On booking.com the hotel, flight and car tiles run scripted flows from `src/lib/
 |---|---|
 | `cal:begin` · `cal:show` · `cal:caption` · `cal:end` | Dimmed page, calibration dot and route, caption |
 | `grid` | 2 × 2 or 3 × 3 tiles in `actions`, `test`, `choose` or `confirm` mode |
-| `gaze` · `select` | Looked-at tile, blink ring, armed or picked state |
+| `gaze` · `select` | Looked-at tile, blink progress, armed or picked state, and the eyes-closed light |
 | `agent:cursor` · `agent:status` | Ghost cursor with label, status pill and page edge while running |
 | `tuner` · `blinks` · `voice` | Distance gauge, triple-blink dots, listening pill |
 | `hide` · `describe` · `ping` | Hide for screenshots, page summary, health check |
@@ -325,14 +394,7 @@ On booking.com the hotel, flight and car tiles run scripted flows from `src/lib/
 
 ## Build it, run it, test it
 
-### Install (no build needed)
-
-1. Unzip [`extension/release/glance.zip`](extension/release/glance.zip).
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and pick the unzipped folder.
-4. Pin Glance and click its icon to open the side panel.
-
-Works in Chromium browsers from Chrome 116. You need an H Company key for suggestions and agents and a Mistral key for voice.
+All commands run from `extension/` unless noted. You need Node 20.19 or later (Vite 7's minimum) and a Chromium browser from Chrome 116.
 
 ### Build from source
 
@@ -340,8 +402,44 @@ Works in Chromium browsers from Chrome 116. You need an H Company key for sugges
 cd extension
 npm install
 npm run build     # fetches the face model once, then builds dist/ (Load unpacked → dist/)
+npm run watch     # rebuild on change, then hit ↻ on the extension card
 npm run pack      # build + release/glance.zip and a signed release/glance.crx
 ```
+
+Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick `extension/dist`, pin Glance and click its icon to open the side panel.
+
+You need an H Company key for suggestions and agents and a Mistral key for voice. Paste them in **Settings**, or for local builds copy `src/lib/keys.local.example.js` to `src/lib/keys.local.js` (git-ignored) and the build puts them in `dist/`. `npm run pack` refuses to run while that file exists, so keys cannot end up in a release zip.
+
+### Install the packaged build
+
+Unzip [`extension/release/glance.zip`](extension/release/glance.zip) and use **Load unpacked** on the unzipped folder. [`glance.crx`](extension/release/glance.crx) is the same build, signed, for managed installs.
+
+> **Note.** The checked-in zip and CRX are the 28 November build. They predate the 29 November setup and overlay redesign. To get the current look, build from source or use the simulator.
+
+### Try it without the extension
+
+The simulator runs the real side panel and the real page overlay side by side in one browser tab. The mouse over the page is where you look. Holding Space closes your eyes. A bar at the top sets your face distance and how calibration turns out.
+
+```bash
+cd extension
+npm run build:sim
+cd dist && python3 -m http.server 5300 --bind 127.0.0.1
+```
+
+Then open `http://localhost:5300/sim/` for the full setup and panel, or `/sim/look/` for the tiles alone (arrow keys move your eyes and Enter closes them). `build:sim` uses `mkdir -p` and `cp`, so on Windows run it from Git Bash or WSL. If you built with keys, the build holds them, so keep the server off the network.
+
+### Keep your copy up to date
+
+For the team. Set it up once and every change pushed to the branch reaches your Chrome without zip files.
+
+```bash
+cd extension
+npm install
+cp src/lib/keys.local.example.js src/lib/keys.local.js   # paste your keys once
+npm run live                                              # builds now, then checks for new commits every minute
+```
+
+Load `extension/dist` in Chrome once. After a rebuild Glance reloads itself the next time its side panel is closed. If the panel is open, a black bar offers **Update now**, because a reload switches the camera off and loses the calibration. If you have local edits the updater says so and skips pulling.
 
 ### Tests
 
@@ -349,47 +447,38 @@ npm run pack      # build + release/glance.zip and a signed release/glance.crx
 |---|---|---|
 | [`extension/tests/e2e.mjs`](extension/tests/e2e.mjs) | Loads `dist/` in Playwright's Chromium with a fake camera. The gaze model loads under the MV3 CSP, the overlay draws, Holo suggests actions, and a real Holo agent fills in and submits a [sign-up form](extension/tests/fixtures/form.html) after answering Yes. | `npm run build && npm run test:e2e` (needs `HCOMPANY_API_KEY` in `.env`) |
 | [`extension/tests/suggest-pages.mjs`](extension/tests/suggest-pages.mjs) | Runs the suggestion prompt on live pages and saves the screenshots | `node tests/suggest-pages.mjs [url …]` |
-| [`drafts/gaze-overlay/tests/flow-cdp.mjs`](drafts/gaze-overlay/tests/flow-cdp.mjs) | The earlier answer-board overlay in mouse mode, driven over CDP: look, choose and command | See the header of the file |
 | [`packages/react-gaze/test`](packages/react-gaze/test) | Unit tests for calibration maths and the triple-blink detector | `cd packages/react-gaze && npm test` |
+| [`drafts/gaze-overlay/tests/flow-cdp.mjs`](drafts/gaze-overlay/tests/flow-cdp.mjs) | The earlier answer-board overlay in mouse mode, driven over CDP | See the header of the file |
 
-### Repository map
-
-| Path | What it is |
-|---|---|
-| [`extension/`](extension/) | **The submission.** The Chrome MV3 extension. See [`extension/README.md`](extension/README.md). |
-| [`packages/react-gaze/`](packages/react-gaze/) | `react-gaze-tracker`, our React hook around WebEyeTrack with calibration, long blink, triple blink and the distance estimate |
-| [`packages/glance-ui/`](packages/glance-ui/) | The design system of the earlier full-screen and overlay prototypes, with a live gallery. The gesture grammar started here. |
-| [`drafts/`](drafts/) | Earlier prototypes: the full-screen Ask/Tell app, the answer-board overlay and two extension drafts |
-| [`demo/`](demo/) | GazeShop, the first demo of the day with YOLO, Holo3 and EyeTrax |
-| [`design/`](design/) · [`docs/`](docs/) | Visual explorations, the plan and README images |
-
-### Stack and credits
-
-| | |
-|---|---|
-| Agents and suggestions | [H Company](https://hcompany.ai) Holo models (Holo3.1 35B-A3B by default, Holo4 selectable) through the OpenAI-compatible Models API |
-| Voice | [Mistral Voxtral](https://mistral.ai) text to speech (voice `gb_oliver_neutral`) and transcription |
-| Eye tracking | [WebEyeTrack](https://github.com/RedForestAI/WebEyeTrack) by Davalos, Zhang, Goodwin and Biswas (MIT), vendored with BlazeGaze. [MediaPipe](https://ai.google.dev/edge/mediapipe) Face Landmarker and TensorFlow.js. |
-| Smoothing | The One Euro filter (Casiez et al., CHI 2012) |
-| App | React 19, Vite 7, Chrome Manifest V3 (side panel, `chrome.debugger`, Shadow DOM) |
-| Type | Inclusive Sans |
-
-### Team
-
-[Martin He](https://github.com/martin-he543) · [Yanan Long](https://github.com/yananlong) · [Oscar Yarbrough](https://github.com/oscaryarbrough) · [Jakub (Kuba) Jarzebski](https://github.com/qubula)
+The extension has its own hands-on reference in [`extension/README.md`](extension/README.md).
 
 ---
 
-## Limits
+## Repository map
 
-- Glance is designed for people with reliable control of eye movement and blinking. We have not yet evaluated it with patients or clinical users.
-- People with restricted eye movement, for example vertical movement only, or unreliable blink control would need other selection methods, such as dwell selection or a single switch.
-- Webcam gaze is coarse. Glance picks between 4 or 9 regions and cannot point at a single link.
-- If you move your head or the window a lot you need to recalibrate. Calibration is lost when the side panel closes because the camera stops with it.
-- It works on websites only and not on the rest of the computer. Chrome's own pages and the Web Store cannot be scripted.
-- Holo can be slow or wrong on unfamiliar pages. On the free tier rate limits add waits, which the panel shows.
-- Screenshots go to H Company and audio goes to Mistral while you use those features.
-- It is installed with Load unpacked and is not in the Chrome Web Store yet.
+| Path | What it is |
+|---|---|
+| [`extension/`](extension/) | **The submission.** The Chrome MV3 extension: side panel, page overlay, agent, voice and the simulator. See [`extension/README.md`](extension/README.md). |
+| [`packages/react-gaze/`](packages/react-gaze/) | `react-gaze-tracker`, our React hook around WebEyeTrack with calibration, long blink, triple blink and the distance estimate |
+| [`packages/glance-ui/`](packages/glance-ui/) | The design system of the earlier full-screen and overlay prototypes, with a live gallery. The gesture grammar started here. |
+| [`docs/redesign/onboarding/`](docs/redesign/onboarding/README.md) | The setup redesign: what was wrong, the fix, and before and after screenshots of every screen |
+| [`drafts/`](drafts/) | Earlier prototypes: the full-screen Ask/Tell app, the answer-board overlay, a calibration demo, two first extension drafts, and small Python scripts for the H Company API, a Voxtral playground and a Zendesk helper |
+| [`demo/`](demo/) | GazeShop, the first demo of the day with YOLO, Holo3 and EyeTrax. It needs a Python server. |
+| [`design/`](design/) | HTML visual explorations |
+| [`docs/readme/`](docs/readme/) | Images used in this README |
+| [`docs/PLAN.md`](docs/PLAN.md) | The original build plan. It describes a different architecture (a Node server and a mock retailer) and is kept for history. |
+| [`IDEAS.md`](IDEAS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) | The first-hour notes. They include Zendesk friction tickets, which are not part of the shipped extension. |
+| [`stress-test.md`](stress-test.md) | Desk research on the original travel-booking idea, evidence dated 28 November. It finds the broad idea not yet supported by public evidence and suggests a narrow accessibility-research service as the first test. |
+
+## How the project grew
+
+| Stage | Where | What it was |
+|---|---|---|
+| 1 · Ideas | [`IDEAS.md`](IDEAS.md), [`ARCHITECTURE.md`](ARCHITECTURE.md) | Use eye tracking and computer vision to find friction in booking and checkout, and file Zendesk tickets. |
+| 2 · GazeShop | [`demo/`](demo/) | A Python eye tracker (EyeTrax), YOLO to find controls, and Holo3 to rank the next four actions on a mock shop. |
+| 3 · Full-screen board | [`drafts/glance-demo`](drafts/glance-demo/), [`packages/glance-ui`](packages/glance-ui/) | Gaze fully in the browser with WebEyeTrack, an Ask and Tell board, several languages, voice and sound. The gesture grammar and the design system came from here. |
+| 4 · The extension | [`extension/`](extension/) | The same ideas as a side panel and a page overlay, with Holo agents that act on real sites and Voxtral voice. |
+| 5 · The redesign (29 Nov) | [`extension/`](extension/), [`docs/redesign/`](docs/redesign/onboarding/README.md) | Setup in two clicks, the overlay rebuilt as React components in Hyperlegible Sans, yes and no as halves, feedback for closed eyes, a simulator and self-updating team builds. |
 
 <details>
 <summary>Earlier prototype: the full-screen Ask/Tell board</summary>
@@ -403,5 +492,49 @@ Before the extension we built a full-screen board for asking and telling, with a
 | ![The Tell screen](docs/readme/tell.png) | ![The Me bank of the answer board](docs/readme/me-bank.png) |
 
 </details>
+
+---
+
+## Credits and team
+
+| | |
+|---|---|
+| Agents and suggestions | [H Company](https://hcompany.ai) Holo models (Holo3.1 35B-A3B by default, Holo4 35B-A3B and 27B selectable) through the OpenAI-compatible Models API |
+| Voice | [Mistral Voxtral](https://mistral.ai) text to speech (voice `gb_oliver_neutral`) and transcription |
+| Eye tracking | [WebEyeTrack](https://github.com/RedForestAI/WebEyeTrack) by Davalos, Zhang, Goodwin and Biswas (MIT), vendored with BlazeGaze. [MediaPipe](https://ai.google.dev/edge/mediapipe) Face Landmarker and TensorFlow.js. |
+| Smoothing | The One Euro filter (Casiez et al., CHI 2012) |
+| App | React 19, Vite 7, Chrome Manifest V3 (side panel, `chrome.debugger`, Shadow DOM). The page overlay ships through Preact. |
+| Type and colour | Hyperlegible Sans (SIL Open Font Licence, in `extension/public/fonts`). State colours from Radix Colors v3. |
+
+**Team:** [Martin He](https://github.com/martin-he543) · [Yanan Long](https://github.com/yananlong) · [Oscar Yarbrough](https://github.com/oscaryarbrough) · [Jakub (Kuba) Jarzebski](https://github.com/qubula)
+
+---
+
+## Limits
+
+- Glance is designed for people with reliable control of eye movement and blinking. We have not yet evaluated it with patients or clinical users.
+- People with restricted eye movement, for example vertical movement only, or unreliable blink control would need other selection methods, such as dwell selection or a single switch.
+- Webcam gaze is coarse. Glance picks between 4 or 9 regions and cannot point at a single link.
+- If you move your head or the window a lot you need to recalibrate. Calibration is lost when the side panel closes because the camera stops with it.
+- It works on websites only and not on the rest of the computer. Chrome's own pages and the Web Store cannot be scripted.
+- Holo can be slow or wrong on unfamiliar pages. On the free tier rate limits add waits, which the panel shows.
+- Screenshots go to H Company and audio goes to Mistral while you use those features.
+- The redesigned setup has so far been checked in the simulator with a stand-in camera. A pass in real Chrome with a real camera is still to do (see [`docs/redesign/onboarding`](docs/redesign/onboarding/README.md)).
+- The main view after setup is still crowded: Off, Test and Use, the 4 or 9 switch, refresh, typing and the microphone.
+- It is installed with Load unpacked and is not in the Chrome Web Store yet. The packaged zip is older than the redesign (see [Install the packaged build](#install-the-packaged-build)).
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **Tile** | One big choice on the grid. Glance shows 4 (2 × 2) or 9 (3 × 3) over the page. |
+| **Long blink** | Eyes closed for about 0.4 s. It is deliberate, so it can be told apart from a natural blink. |
+| **Armed** | A tile after one long blink. A second long blink on it starts the action, and it disarms itself after 8 s. |
+| **Calibration** | A 40 second routine where you follow a dot, so the tracker learns where your eyes point on this screen. |
+| **Holo** | H Company's computer-use model. It reads screenshots and chooses clicks, typing and scrolling. |
+| **Voxtral** | Mistral's speech models, used to read steps aloud and to transcribe a spoken task. |
+| **CDP** | The Chrome DevTools Protocol. Glance uses it through `chrome.debugger` to send trusted clicks and keys and to take screenshots. |
+| **Side panel** | Chrome's panel next to the page. It runs the camera, the tracker and the agent. |
+| **Overlay** | The tiles, calibration dot and agent cursor drawn on top of the page by the content script. |
 
 <sub>MIT licensed. See [LICENSE](LICENSE).</sub>
