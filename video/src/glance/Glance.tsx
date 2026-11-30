@@ -68,9 +68,9 @@ export function LooseTile({
 // The thread that runs through the whole film, like the voice pill in the Granola reference:
 // Glance's eye and the line being said. New letters show in the accent colour for a moment.
 export function GlanceChip({
-  text, typed, fresh = 0, open = 1, x = 960, y = 952,
+  text, typed, fresh = 0, open = 1, x = 960, y = 952, look, eye = 50,
 }: {
-  text: string; typed?: number; fresh?: number; open?: number; x?: number; y?: number;
+  text: string; typed?: number; fresh?: number; open?: number; x?: number; y?: number; look?: [number, number]; eye?: number;
 }) {
   const n = typed ?? text.length;
   const settled = text.slice(0, Math.max(0, n - fresh));
@@ -83,7 +83,7 @@ export function GlanceChip({
         boxShadow: "0 0 0 1px rgba(255,255,255,.08), 0 18px 40px -10px rgba(30,20,70,.6)", whiteSpace: "nowrap",
       }}
     >
-      <GlanceMark size={50} open={open} />
+      <GlanceMark size={eye} open={open} look={look} />
       <span style={{ fontFamily: "var(--font-sans)", fontSize: 30, fontWeight: 500, letterSpacing: -0.3 }}>
         {settled}
         <span style={{ color: "#4FD1AC" }}>{glowing}</span>

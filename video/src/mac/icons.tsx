@@ -64,7 +64,8 @@ export function SettingsIcon({ size = 70 }: P) {
 // Glance's own mark: the eye in a white squircle, from extension/public/icons/glance.svg.
 // open: 1 = open, 0 = shut. The lid closes by squashing the eye towards its middle line.
 // mono: draw only the eye, in this colour, with no tile behind it (the end card's all-white mark).
-export function GlanceMark({ size = 64, open = 1, bg = true, mono }: P & { open?: number; bg?: boolean; mono?: string }) {
+// look: where the pupil points, x and y from -1 to 1, so the mark can follow the gaze.
+export function GlanceMark({ size = 64, open = 1, bg = true, mono, look = [0, 0] }: P & { open?: number; bg?: boolean; mono?: string; look?: [number, number] }) {
   const sy = Math.max(0.06, open);
   const ink = mono ?? "#141414";
   if (mono) bg = false;
@@ -80,7 +81,7 @@ export function GlanceMark({ size = 64, open = 1, bg = true, mono }: P & { open?
       ) : (
         <g transform={`translate(0 64) scale(1 ${sy}) translate(0 -64)`}>
           <path d="M29.44,64A44.21,44.21 0 0 1 98.56,64A44.21,44.21 0 0 1 29.44,64Z" fill="none" stroke={ink} strokeWidth="5.76" strokeLinejoin="round" />
-          <circle cx="64" cy="64" r="9.6" fill={ink} />
+          <circle cx={64 + look[0] * 16} cy={64 + look[1] * 5} r="9.6" fill={ink} />
         </g>
       )}
     </svg>
