@@ -3,14 +3,13 @@ import { AbsoluteFill } from "remotion";
 import { Dock, MenuBar, Notification, Wallpaper } from "../mac/Desktop";
 import { ChromeWindow } from "../mac/ChromeWindow";
 import { GlanceMark } from "../mac/icons";
-import { JourneyPage, NorthboundFavicon, SearchPage } from "../site/Northbound";
+import { ConfirmedPage, HomePage, ResultsPage, STRAINLINE_TITLE, STRAINLINE_URL, StrainlineFavicon, StrainlineIcon, T } from "../site/Strainline";
 import { Board, EyesLight, GlanceChip, LooseTile, TRAIN_TILES } from "../glance/Glance";
 // @ts-ignore plain JS from the extension
 import { confirmTiles } from "glance-overlay/layouts.js";
 
 // Window placement on the 1920 × 1080 screen: wallpaper shows on every side, like the reference.
 const WIN = { x: 150, y: 62, w: 1620, h: 870 };
-const URL = "go-northbound.co.uk";
 
 // Whole Mac, optionally with the camera pushed in (scale around a point on screen).
 function Mac({ children, cam }: { children: React.ReactNode; cam?: { s: number; cx: number; cy: number } }) {
@@ -27,7 +26,7 @@ function Mac({ children, cam }: { children: React.ReactNode; cam?: { s: number; 
 }
 
 function Train({ children }: { children?: React.ReactNode }) {
-  return <ChromeWindow {...WIN} url={URL} title="Northbound: train tickets" favicon={<NorthboundFavicon />}>{children}</ChromeWindow>;
+  return <ChromeWindow {...WIN} url={STRAINLINE_URL} title={STRAINLINE_TITLE} favicon={<StrainlineFavicon />}>{children}</ChromeWindow>;
 }
 
 // 1. The whole Mac. A message from Mum, a train site that needs a mouse.
@@ -36,7 +35,7 @@ export function S1() {
     <Mac>
       <Wallpaper />
       <MenuBar />
-      <Train><SearchPage /></Train>
+      <Train><HomePage /></Train>
       <Notification from="Mum" text="Still coming up on Saturday? 🙂" />
       <Dock badge="1" running={["finder", "chrome"]} />
       <GlanceChip text="Booking a train usually means asking someone to do it." fresh={3} />
@@ -50,7 +49,7 @@ export function S2() {
     <Mac>
       <Wallpaper />
       <MenuBar />
-      <Train><SearchPage /><Board tiles={TRAIN_TILES} /></Train>
+      <Train><HomePage /><Board tiles={TRAIN_TILES} /></Train>
       <Dock badge="1" />
       <GlanceChip text="Glance turns any page into four big choices." />
     </Mac>
@@ -111,7 +110,7 @@ function PickBeat({ beat }: { beat: "look" | "closed" | "flash" | "picked" }) {
       <Wallpaper />
       <MenuBar />
       <Train>
-        <SearchPage />
+        <HomePage />
         <Board
           tiles={TRAIN_TILES}
           looking={picked ? -1 : 2}
@@ -138,11 +137,24 @@ export function S5() {
       <Wallpaper />
       <MenuBar />
       <Train>
-        <JourneyPage />
+        <ResultsPage />
         <Board tiles={confirmTiles(2, 1, "Book the 09:30 to York for £41.60?")} cols={2} rows={1} looking={0} />
       </Train>
       <Dock badge="1" />
       <GlanceChip text="Glance does the clicking. You just say yes." />
+    </Mac>
+  );
+}
+
+// 5a. The results page on its own, for review (in the film it sits under the yes/no board).
+export function S5a() {
+  return (
+    <Mac>
+      <Wallpaper />
+      <MenuBar />
+      <Train><ResultsPage /></Train>
+      <Dock badge="1" />
+      <GlanceChip text="Glance found the 09:30 and added station help." />
     </Mac>
   );
 }
@@ -153,11 +165,11 @@ export function S6() {
     <Mac>
       <Wallpaper />
       <MenuBar />
-      <Train><JourneyPage booked /></Train>
+      <Train><ConfirmedPage /></Train>
       <Notification
-        from="Northbound"
+        from="Strainline"
         text="Your tickets for Saturday are ready. Station help is booked at King's Cross and York."
-        icon={<div style={{ width: 44, height: 44, borderRadius: 10, background: "var(--navy)", display: "grid", placeItems: "center" }}><svg width="22" height="22" viewBox="0 0 10 10"><path d="M5 1.5L8.5 6H6v2.5H4V6H1.5Z" fill="#F2A65A" /></svg></div>}
+        icon={<div style={{ width: 44, height: 44, borderRadius: 10, background: T.mint, display: "grid", placeItems: "center" }}><StrainlineIcon size={20} white /></div>}
       />
       <Dock badge="1" />
       <GlanceChip text="Booked with only a look." />
@@ -165,16 +177,13 @@ export function S6() {
   );
 }
 
-// 7. End card: the accent colour, full bleed, like the reference's last beat.
+// 7. End card: like Granola's last beat, a flat field with only the mark and the name. Black, all white.
 export function S7() {
   return (
-    <AbsoluteFill style={{ background: "#29A383", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-sans)", color: "#000" }}>
+    <AbsoluteFill style={{ background: "#000", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-sans)", color: "#fff" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 34 }}>
-        <GlanceMark size={150} />
+        <GlanceMark size={150} mono="#fff" />
         <span style={{ fontSize: 150, fontWeight: 700, letterSpacing: -6, lineHeight: 1 }}>Glance</span>
-      </div>
-      <div style={{ marginTop: 48, fontSize: 40, fontWeight: 500, textAlign: "center", lineHeight: 1.3, letterSpacing: -0.5 }}>
-        Use the web with only your eyes.<br />No hands or voice needed.
       </div>
     </AbsoluteFill>
   );

@@ -63,21 +63,24 @@ export function SettingsIcon({ size = 70 }: P) {
 
 // Glance's own mark: the eye in a white squircle, from extension/public/icons/glance.svg.
 // open: 1 = open, 0 = shut. The lid closes by squashing the eye towards its middle line.
-export function GlanceMark({ size = 64, open = 1, bg = true }: P & { open?: number; bg?: boolean }) {
+// mono: draw only the eye, in this colour, with no tile behind it (the end card's all-white mark).
+export function GlanceMark({ size = 64, open = 1, bg = true, mono }: P & { open?: number; bg?: boolean; mono?: string }) {
   const sy = Math.max(0.06, open);
+  const ink = mono ?? "#141414";
+  if (mono) bg = false;
   return (
-    <svg width={size} height={size} viewBox="0 0 128 128">
+    <svg width={size} height={size} viewBox={mono ? "26 26 76 76" : "0 0 128 128"}>
       {bg && <path d="M64 3.8C113 3.8 124.2 15 124.2 64S113 124.2 64 124.2 3.8 113 3.8 64 15 3.8 64 3.8Z" fill="#fff" stroke="#141414" strokeOpacity=".08" />}
       {open < 0.3 ? (
         // Shut: a soft lid line with lashes, so it reads as closed and calm, not as a dash.
-        <g stroke="#141414" strokeWidth="5.76" strokeLinecap="round" fill="none">
+        <g stroke={ink} strokeWidth="5.76" strokeLinecap="round" fill="none">
           <path d="M31 62Q64 82 97 62" />
           <path d="M44 71l-5 8M64 75v9M84 71l5 8" />
         </g>
       ) : (
         <g transform={`translate(0 64) scale(1 ${sy}) translate(0 -64)`}>
-          <path d="M29.44,64A44.21,44.21 0 0 1 98.56,64A44.21,44.21 0 0 1 29.44,64Z" fill="none" stroke="#141414" strokeWidth="5.76" strokeLinejoin="round" />
-          <circle cx="64" cy="64" r="9.6" fill="#141414" />
+          <path d="M29.44,64A44.21,44.21 0 0 1 98.56,64A44.21,44.21 0 0 1 29.44,64Z" fill="none" stroke={ink} strokeWidth="5.76" strokeLinejoin="round" />
+          <circle cx="64" cy="64" r="9.6" fill={ink} />
         </g>
       )}
     </svg>

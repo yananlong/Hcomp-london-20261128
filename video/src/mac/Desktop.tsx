@@ -8,11 +8,15 @@ const grain = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`,
 )}`;
 
+// Which wallpaper file the Mac uses. A context so test stills can try other colours.
+export const WallContext = React.createContext("wallpaper.jpg");
+
 export function Wallpaper({ blur = 0, scale = 1 }: { blur?: number; scale?: number }) {
+  const file = React.useContext(WallContext);
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: "#3a1d16" }}>
       <Img
-        src={staticFile("wallpaper.jpg")}
+        src={staticFile(file)}
         style={{ width: "100%", height: "100%", objectFit: "cover", filter: blur ? `blur(${blur}px)` : undefined, transform: `scale(${scale})` }}
       />
       <AbsoluteFill style={{ backgroundImage: `url("${grain}")`, opacity: 0.2, mixBlendMode: "overlay" }} />
