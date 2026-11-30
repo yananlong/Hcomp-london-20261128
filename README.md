@@ -16,6 +16,8 @@ Built at the H Company hackathon in London on 28 November 2026, where it placed 
 
 <sub>Glance's four-tile view with the side panel, rendered by the simulator in `extension/sim` with a stand-in for the camera.</sub>
 
+**Launch film (47 s):** [watch it here](docs/video/glance-launch-16x9.mp4). It shows Glance booking a train ticket with only the eyes. It's made in Remotion from the real Glance board, in [`video/`](video/).
+
 ---
 
 ## Glance in one minute
@@ -39,8 +41,6 @@ Built at the H Company hackathon in London on 28 November 2026, where it placed 
 ## Contents
 
 [Why we built it](#why-we-built-it) · [What Glance does](#what-glance-does) · [Tech stack](#tech-stack) · [How it works for the user](#how-it-works-for-the-user) · [Design language](#design-language) · [Under the hood](#under-the-hood) · [Build it, run it, test it](#build-it-run-it-test-it) · [Repository map](#repository-map) · [How the project grew](#how-the-project-grew) · [Credits and team](#credits-and-team) · [Limits](#limits) · [Glossary](#glossary)
-
-**Launch film (47 s):** [watch it here](docs/video/glance-launch-16x9.mp4). It's made in Remotion from the real Glance board, in `video/`.
 
 ---
 
@@ -467,6 +467,8 @@ The extension has its own hands-on reference in [`extension/README.md`](extensio
 | [`drafts/`](drafts/) | Earlier prototypes: the full-screen Ask/Tell app, the answer-board overlay, a calibration demo, two first extension drafts, and small Python scripts for the H Company API, a Voxtral playground and a Zendesk helper |
 | [`demo/`](demo/) | GazeShop, the first demo of the day with YOLO, Holo3 and EyeTrax. It needs a Python server. |
 | [`design/`](design/) | HTML visual explorations |
+| [`video/`](video/) | The launch film, made in Remotion with the real Glance board. Its sounds come from `video/scripts/make-sfx.py`. The parody train site's font and photo are kept local, so rendering needs them added. |
+| [`docs/video/`](docs/video/) | The finished launch film |
 | [`docs/readme/`](docs/readme/) | Images used in this README |
 | [`docs/PLAN.md`](docs/PLAN.md) | The original build plan. It describes a different architecture (a Node server and a mock retailer) and is kept for history. |
 | [`IDEAS.md`](IDEAS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) | The first-hour notes. They include Zendesk friction tickets, which are not part of the shipped extension. |
@@ -481,6 +483,7 @@ The extension has its own hands-on reference in [`extension/README.md`](extensio
 | 3 · Full-screen board | [`drafts/glance-demo`](drafts/glance-demo/), [`packages/glance-ui`](packages/glance-ui/) | Gaze fully in the browser with WebEyeTrack, an Ask and Tell board, several languages, voice and sound. The gesture grammar and the design system came from here. |
 | 4 · The extension | [`extension/`](extension/) | The same ideas as a side panel and a page overlay, with Holo agents that act on real sites and Voxtral voice. |
 | 5 · New setup and tile look | [`extension/`](extension/), [`docs/redesign/`](docs/redesign/onboarding/README.md) | Setup in two clicks, the overlay rebuilt as React components in Hyperlegible Sans, yes and no as halves, feedback for closed eyes, a simulator and self-updating team builds. |
+| 6 · Launch film | [`video/`](video/), [`docs/video/`](docs/video/) | A 47-second film of Glance booking a train on a parody site, built from the real board components. |
 
 <details>
 <summary>Earlier prototype: the full-screen Ask/Tell board</summary>
