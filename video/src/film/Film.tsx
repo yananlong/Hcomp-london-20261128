@@ -122,20 +122,27 @@ const F = (() => {
 })();
 export const FILM_FRAMES = F.end;
 
-// ——— Typing sounds on the note: one key per frame a letter appears (a letter shows on the first frame at or after its time),
-// a space bar for spaces, and ⌘A when the old line is selected. Variant and loudness vary key to key. ———
+// ——— Typing sounds on the note. The letters come about one a frame, too fast to give each one a key, so the keys follow
+// the rhythm instead: one at the start of each word (a little louder) and one at each syllable inside it, never two within
+// 3 frames. Every key still lands on a frame where a letter appears. ⌘A plays when the old line is selected. ———
+const VOWEL = /[aeiouy]/i, LETTER = /[a-z]/i;
 const KEY_SFX: [number, string, number][] = (() => {
   const out: [number, string, number][] = [];
-  const used = new Set<number>();
   F.notes.forEach((n, ni) => n.lines.forEach((l, li) => {
     if (li > 0) { const s = l.at - SELECT; out.push([s - 2, "sfx/key-3.wav", 0.4], [s, "sfx/key-5.wav", 0.55]); }
-    l.times.forEach((t, i) => {
-      const fr = Math.ceil(t);
-      if (used.has(fr)) return;
-      used.add(fr);
-      const space = l.text[i] === " ";
-      out.push([fr, space ? "sfx/key-space.wav" : `sfx/key-${1 + Math.floor(rnd(i, ni * 7 + li) * 6)}.wav`, (space ? 0.6 : 0.5) + 0.3 * rnd(i + 50, ni)]);
-    });
+    const tx = l.text;
+    let last = -99;
+    for (let i = 0; i < tx.length; i++) {
+      if (tx[i] === " ") continue;
+      const wordStart = i === 0 || tx[i - 1] === " ";
+      // A syllable starts at a consonant followed by a vowel, or at a vowel after a consonant cluster's end.
+      const syllable = !wordStart && LETTER.test(tx[i]) && !VOWEL.test(tx[i]) && VOWEL.test(tx[i + 1] ?? "") && i - 1 > 0 && tx[i - 2] !== " ";
+      if (!wordStart && !syllable) continue;
+      const fr = Math.ceil(l.times[i]);
+      if (fr - last < (wordStart ? 2 : 3)) continue;
+      last = fr;
+      out.push([fr, `sfx/key-${1 + Math.floor(rnd(i, ni * 7 + li) * 6)}.wav`, (wordStart ? 0.62 : 0.45) + 0.2 * rnd(i + 50, ni)]);
+    }
   }));
   return out;
 })();
