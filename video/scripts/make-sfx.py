@@ -96,3 +96,63 @@ for start, f, a in ((0.0, 1320, 0.32), (0.055, 1980, 0.36)):
         conf[s0 + i] += a * e * (math.sin(2 * math.pi * f * tt) + 0.3 * math.sin(2 * math.pi * 2.76 * f * tt) * math.exp(-tt / 0.04))
 write("confirm.wav", conf, peak=0.95)
 print("wrote hold.wav, confirm.wav")
+
+
+# ——— Shared helpers for the keyboard and trackpad ———
+def lowpass(xs, fc):
+    a = math.exp(-2 * math.pi * fc / SR); y = 0.0; out = []
+    for x in xs:
+        y = (1 - a) * x + a * y; out.append(y)
+    return out
+
+
+def hit(buf, start, *, body_f, body_dec, body_amp, knock_f, knock_dec, knock_amp, noise_fc, noise_q, noise_dec, noise_amp, drop=1.0):
+    """One mechanical hit at sample `start`: a low body, a mid knock, a short filtered tick."""
+    n = len(buf) - start
+    ph = 0.0
+    for i in range(int(min(n, body_dec * 8 * SR))):
+        tt = i / SR
+        f = body_f * (1 + drop * 0.6 * math.exp(-tt / 0.004))
+        ph += 2 * math.pi * f / SR
+        buf[start + i] += body_amp * math.sin(ph) * math.exp(-tt / body_dec) * min(1, i / 20)
+    for i in range(int(min(n, knock_dec * 8 * SR))):
+        tt = i / SR
+        buf[start + i] += knock_amp * math.sin(2 * math.pi * knock_f * tt) * math.exp(-tt / knock_dec) * min(1, i / 10)
+    L = int(min(n, noise_dec * 8 * SR))
+    nz = bandpass([random.uniform(-1, 1) for _ in range(L)], [noise_fc] * L, noise_q)
+    for i in range(L):
+        buf[start + i] += noise_amp * nz[i] * math.exp(-(i / SR) / noise_dec)
+
+
+def jit(v, k):
+    return v * (1 + random.uniform(-k, k))
+
+
+# ——— Keyboard: MacBook-style low-travel keys. Six letter keys and a space bar, each a press plus a quieter release ———
+for k in range(6):
+    random.seed(100 + k)
+    buf = [0.0] * int(0.16 * SR)
+    hit(buf, 0, body_f=jit(230, .15), body_dec=jit(.010, .2), body_amp=.55, knock_f=jit(1150, .2), knock_dec=jit(.006, .2), knock_amp=.30,
+        noise_fc=jit(3200, .25), noise_q=1.4, noise_dec=jit(.0035, .2), noise_amp=1.0)
+    rel = int(jit(.055, .25) * SR)
+    hit(buf, rel, body_f=jit(300, .15), body_dec=.006, body_amp=.14, knock_f=jit(1600, .2), knock_dec=.004, knock_amp=.10,
+        noise_fc=jit(4200, .2), noise_q=1.6, noise_dec=.0025, noise_amp=.32)
+    write(f"key-{k + 1}.wav", lowpass(buf, 9000), peak=0.8)
+random.seed(200)
+buf = [0.0] * int(0.22 * SR)
+hit(buf, 0, body_f=150, body_dec=.016, body_amp=.7, knock_f=820, knock_dec=.009, knock_amp=.3, noise_fc=2400, noise_q=1.1, noise_dec=.005, noise_amp=.9)
+hit(buf, int(.012 * SR), body_f=190, body_dec=.008, body_amp=.15, knock_f=1300, knock_dec=.004, knock_amp=.08, noise_fc=3000, noise_q=1.5, noise_dec=.003, noise_amp=.25)  # the bar's little rattle
+hit(buf, int(.075 * SR), body_f=210, body_dec=.008, body_amp=.2, knock_f=1100, knock_dec=.005, knock_amp=.1, noise_fc=3600, noise_q=1.5, noise_dec=.003, noise_amp=.35)
+write("key-space.wav", lowpass(buf, 8000), peak=0.85)
+
+# ——— Trackpad: a soft, low Force Touch click. Four variants, each a press and a lighter release ———
+for k in range(4):
+    random.seed(300 + k)
+    buf = [0.0] * int(0.26 * SR)
+    hit(buf, 0, body_f=jit(135, .12), body_dec=jit(.016, .2), body_amp=1.0, knock_f=jit(640, .15), knock_dec=jit(.005, .2), knock_amp=.22,
+        noise_fc=jit(1500, .2), noise_q=.9, noise_dec=.002, noise_amp=.35, drop=1.6)
+    rel = int(jit(.105, .2) * SR)
+    hit(buf, rel, body_f=jit(165, .12), body_dec=.010, body_amp=.38, knock_f=jit(760, .15), knock_dec=.004, knock_amp=.09,
+        noise_fc=1800, noise_q=.9, noise_dec=.0015, noise_amp=.12, drop=1.2)
+    write(f"tap-{k + 1}.wav", lowpass(buf, 3500), peak=0.75)
+print("wrote key-1..6, key-space, tap-1..4")

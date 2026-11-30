@@ -121,6 +121,24 @@ const F = (() => {
   };
 })();
 export const FILM_FRAMES = F.end;
+
+// ——— Typing sounds on the note: one key per frame a letter appears (a letter shows on the first frame at or after its time),
+// a space bar for spaces, and ⌘A when the old line is selected. Variant and loudness vary key to key. ———
+const KEY_SFX: [number, string, number][] = (() => {
+  const out: [number, string, number][] = [];
+  const used = new Set<number>();
+  F.notes.forEach((n, ni) => n.lines.forEach((l, li) => {
+    if (li > 0) { const s = l.at - SELECT; out.push([s - 2, "sfx/key-3.wav", 0.4], [s, "sfx/key-5.wav", 0.55]); }
+    l.times.forEach((t, i) => {
+      const fr = Math.ceil(t);
+      if (used.has(fr)) return;
+      used.add(fr);
+      const space = l.text[i] === " ";
+      out.push([fr, space ? "sfx/key-space.wav" : `sfx/key-${1 + Math.floor(rnd(i, ni * 7 + li) * 6)}.wav`, (space ? 0.6 : 0.5) + 0.3 * rnd(i + 50, ni)]);
+    });
+  }));
+  return out;
+})();
 const LAND = 2;
 
 // ——— The mouse at the start: what it clicks, in page coordinates [x, y, w, h], and the point it clicks ———
@@ -495,7 +513,11 @@ export function Film() {
       <Sequence from={b1.close}><Audio src={staticFile("sfx/hold.wav")} /></Sequence>
       <Sequence from={b1.flash}><Audio src={staticFile("sfx/confirm.wav")} /></Sequence>
       {[F.blink1, F.blink2].map((t) => <Sequence key={"b" + t} from={t + 3}><Audio src={staticFile("sfx/tick.wav")} volume={0.6} /></Sequence>)}
-      {[...F.clicks, ...AG.map(([t]) => t)].map((t) => <Sequence key={"k" + t} from={t}><Audio src={staticFile("sfx/click.wav")} /></Sequence>)}
+      {/* Trackpad clicks: soft and low, four variants in turn, a little louder or quieter each time. Glance's own clicks sit a bit lower. */}
+      {[...F.clicks, ...AG.map(([t]) => t)].map((t, i) => (
+        <Sequence key={"k" + t} from={t}><Audio src={staticFile(`sfx/tap-${1 + ((i * 3 + Math.floor(rnd(i, 5) * 2)) % 4)}.wav`)} volume={(i < F.clicks.length ? 0.9 : 0.7) * (0.85 + 0.3 * rnd(i, 9))} /></Sequence>
+      ))}
+      {KEY_SFX.map(([t, src, v], i) => <Sequence key={"t" + i} from={t}><Audio src={staticFile(src)} volume={v} /></Sequence>)}
     </AbsoluteFill>
   );
 }
