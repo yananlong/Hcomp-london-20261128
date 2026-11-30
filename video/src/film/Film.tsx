@@ -8,20 +8,22 @@ import { DOCK_ICON, Dock, MenuBar, Wallpaper } from "../mac/Desktop";
 import { ChromeWindow } from "../mac/ChromeWindow";
 import { GlanceMark } from "../mac/icons";
 import {
-  ConfirmedPage, FILLED, HomePage, PieceAssist, PieceButton, PieceFromTo, PieceJourney, PieceOut, PiecePassengers,
-  ResultsPage, STRAINLINE_TITLE, STRAINLINE_URL, StrainlineFavicon,
+  ConfirmedPage, FILLED, HomePage, PieceAssist, PieceButton, PieceFromTo, PieceJourney,
+  ResultsPage, STRAINLINE_TITLE, STRAINLINE_URL, StrainlineFavicon, T,
 } from "../site/Strainline";
 
-// The launch film (v3). The flow of the PassingBy advert, in one continuous take on the Mac:
-// - Chrome stays open the whole time. A Stickies note pops out of the Dock, says one short line, and drops back in.
-//   Words rise into place one by one; the newest word glows in Glance's jade for a moment.
-// - The camera is the eye: it darts from card to card on the board (1, 2, 3, 4) with a hair of overshoot and a
-//   slow living drift, a touch calmer than the first cut. It is back on the whole screen before the eyes close.
-// - When Glance clicks and types, the parts of the page lift out of it and a cursor works through them.
-// - Glance's eye rides along at the bottom as a dark pill. It blinks when the person blinks and looks where they look.
+// The launch film (v4). One continuous take on the Mac, paced like the PassingBy advert:
+// - Chrome stays open. A Stickies note pops out of the Dock and someone types one short line on it, as a
+//   screen recording would show it (caret, uneven rhythm, select-and-retype), then it drops back in.
+// - The camera is the eye: it snaps from point to point in a few frames, rests there to take it in, and snaps on.
+//   No slow glides. It is back on the whole screen before the eyes close.
+// - The opening shows how much a mouse does: a pointer clicks fast through the site.
+// - When Glance clicks and types, the parts of the page lift out of it and the agent cursor works through them.
+// - Glance's eye rides along at the bottom as a dark pill: it blinks when the person blinks and looks where they look.
 
 const WIN = { x: 150, y: 62, w: 1620, h: 870 };
 const PAGE = { x: 150, y: 150, w: 1620, h: 782 };
+const scr = (x: number, y: number): [number, number] => [PAGE.x + x, PAGE.y + y];
 
 function cells(cols: number, rows: number) {
   const cw = (PAGE.w - 24 - 10 * (cols - 1)) / cols, chh = (PAGE.h - 24 - 10 * (rows - 1)) / rows;
@@ -37,62 +39,139 @@ const ACTIONS = [
 ];
 const CONFIRM = confirmTiles(2, 1, "Book the 09:30 to York for £41.60, with station help?");
 
-// ——— Timeline (frames at 30 fps) ———
-const F = {
-  // The web is built for hands: the eye skims the small fields.
-  fields: [80, 96, 112, 128], fieldsOut: 150,
-  // Two blinks, the board, the eye looks around.
-  blink1: 292, blink2: 300, open1: 310,
-  tour: [[1, 396], [3, 422], [2, 448], [0, 474]] as [number, number][], back1: 504,
-  close1: 590, flash1: 618, hide1: 652,
-  // Glance clicks and types.
-  steps: [726, 784, 810, 836, 862, 888, 914], montEnd: 954,
-  // You stay in control: Yes / No.
-  open5: 1030, look5no: 1050, look5yes: 1068, back5: 1080, close5: 1092, flash5: 1120, hide5: 1150,
-  confirmed: 1152, push6: 1162, back6: 1244,
-  cut: 1380, end: 1460,
-};
-export const FILM_FRAMES = F.end;
-const LAND = 3;
-
-// The Stickies note: [opens, closes, lines as [frame, text]]. A new line in an open note swaps the words in place.
-const NOTES: [number, number, [number, string][]][] = [
-  [8, 70, [[8, "The web is built for hands."]]],
-  [176, 284, [[176, "Glance needs only your eyes."], [230, "Blink twice to start."]]],
-  [334, 386, [[334, "Then look at what you want."]]],
-  [528, 580, [[528, "Close your eyes to choose."]]],
-  [662, 720, [[662, "Glance clicks and types for you."]]],
-  [972, 1022, [[972, "You stay in control."]]],
-  [1262, F.cut, [[1262, "Booked, with only a glance."], [1318, "No hands. No voice."]]],
-];
-
 // ——— Helpers ———
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const ramp = (f: number, a: number, b: number) => clamp((f - a) / (b - a), 0, 1);
 const ease = Easing.inOut(Easing.cubic);
 const inRange = (f: number, a: number, b: number) => f >= a && f < b;
+const rnd = (i: number, s: number) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
+
+// ——— Typing, as a person types: about 30 letters a second, quicker inside words, a beat after some spaces ———
+function typeTimes(text: string, start: number, seed: number) {
+  const out: number[] = [];
+  let t = start;
+  for (let i = 0; i < text.length; i++) {
+    t += 0.4 + rnd(i, seed) * 0.5 + (text[i - 1] === " " ? rnd(i + 99, seed) * 1.0 : 0);
+    out.push(t);
+  }
+  return out;
+}
+
+// ——— Timeline (frames at 30 fps), built in order ———
+type Line = { text: string; at: number; times: number[] };
+type Note = { open: number; close: number; lines: Line[] };
+const POP = 6, CARET_WAIT = 3, HOLD = 15, SELECT = 8, CLOSE = 7;
+const F = (() => {
+  let t = 4;
+  const notes: Note[] = [];
+  const note = (texts: string[], hold = HOLD) => {
+    const open = t;
+    let at = Math.round(open + POP + CARET_WAIT);
+    const lines = texts.map((text, k) => {
+      if (k > 0) at += SELECT;
+      const times = typeTimes(text, at, open + k);
+      const l = { text, at, times };
+      at = Math.round(times[times.length - 1] + hold);
+      return l;
+    });
+    const n = { open, close: at, lines };
+    notes.push(n);
+    t = at + CLOSE;
+    return n;
+  };
+  note(["Modern websites are built for a mouse."]);
+  // A mouse, clicking fast through the site.
+  const clicks0 = t + 8, CLICK = 10;
+  const clicks = Array.from({ length: 8 }, (_, k) => clicks0 + k * CLICK);
+  const clicksEnd = clicks[7] + 12;
+  t = clicksEnd + 8;
+  note(["That's hard if you can't use your hands.", "Glance lets you use them with your eyes."]);
+  note(["Set it up once: follow the dot."]);
+  const hops = Array.from({ length: 5 }, (_, k) => t + 6 + k * 10);
+  const calEnd = hops[4] + 12;
+  t = calEnd + 6;
+  note(["Blink twice to open it."]);
+  const blink1 = t + 4, blink2 = t + 12, open1 = t + 22;
+  t = open1 + 10;
+  note(["Look at what you want."]);
+  const g0 = t + 6, tour: [number, number][] = [[1, g0], [3, g0 + 19], [2, g0 + 38], [0, g0 + 57]];
+  const back1 = g0 + 80;
+  t = back1 + 10;
+  note(["A long blink picks it."]);
+  const close1 = t + 4, flash1 = close1 + 28, hide1 = flash1 + 24;
+  t = hide1 + 2;
+  note(["Glance clicks and types for you."]);
+  const steps = [t + 4, t + 50, t + 72, t + 94, t + 116];
+  const montEnd = steps[4] + 34;
+  t = montEnd + 10;
+  note(["You stay in control."]);
+  const open5 = t + 2, look5no = open5 + 22, look5yes = look5no + 20, back5 = look5yes + 14, close5 = back5 + 10, flash5 = close5 + 28, hide5 = flash5 + 24;
+  const confirmed = hide5 + 2, push6 = confirmed + 6, back6 = push6 + 44;
+  t = back6 + 10;
+  const last = note(["No hands. No voice. Just a glance."], 24);
+  const cut = last.close, end = cut + 62;
+  return {
+    notes, clicks, clicksEnd, hops, calEnd, blink1, blink2, open1, tour, back1, close1, flash1, hide1,
+    steps, montEnd, open5, look5no, look5yes, back5, close5, flash5, hide5, confirmed, push6, back6, cut, end,
+  };
+})();
+export const FILM_FRAMES = F.end;
+const LAND = 2;
+
+// ——— The mouse at the start: what it clicks, in page coordinates [x, y, w, h], and the point it clicks ———
+const TARGETS: { box: [number, number, number, number]; at: [number, number]; kind: "field" | "toggle" | "check" | "button" | "link" }[] = [
+  { box: [886, 74, 82, 26], at: [926, 87], kind: "link" },        // Railcards
+  { box: [274, 175, 352, 56], at: [470, 203], kind: "field" },    // From
+  { box: [391, 303, 117, 37], at: [449, 321], kind: "toggle" },   // Return
+  { box: [274, 356, 352, 56], at: [470, 384], kind: "field" },    // Out
+  { box: [274, 428, 352, 64], at: [500, 460], kind: "field" },    // Add passenger
+  { box: [274, 520, 24, 24], at: [286, 532], kind: "check" },     // the Genius checkbox
+  { box: [274, 572, 352, 48], at: [450, 596], kind: "button" },   // Find cheap-ish tickets
+  { box: [682, 618, 104, 26], at: [732, 632], kind: "link" },     // Tell me more
+];
+function mouseAt(f: number) {
+  let [x, y] = scr(1180, 520);
+  let k = -1;
+  for (let i = 0; i < F.clicks.length; i++) {
+    const t = F.clicks[i], a = t - 7;
+    if (f < a) break;
+    const p = Easing.out(Easing.cubic)(ramp(f, a, t));
+    const [tx, ty] = scr(...TARGETS[i].at);
+    x += (tx - x) * p; y += (ty - y) * p;
+    if (f >= t) k = i;
+  }
+  return { x, y, k };
+}
+
+// ——— Calibration dot: centre, then the four corners (the overlay's .cal-dot, 250 ms ease-out between) ———
+const CAL = [[0.5, 0.5], [0.08, 0.12], [0.92, 0.12], [0.92, 0.88], [0.08, 0.88]].map(([x, y]) => [PAGE.x + x * PAGE.w, PAGE.y + y * PAGE.h]);
 
 // ——— Camera = the eye ———
 // Keyframes [frame, cx, cy, scale, spring]; the camera is the sum of springs between them.
 type Cfg = { damping: number; stiffness: number; mass: number };
 type Key = [number, number, number, number, Cfg];
-const SACCADE: Cfg = { damping: 20, stiffness: 230, mass: 0.6 }; // quick, a hair of overshoot (a touch calmer than v1)
-const DIVE: Cfg = { damping: 18, stiffness: 140, mass: 0.8 };
-const BACK: Cfg = { damping: 24, stiffness: 110, mass: 0.9 };
-const SLOW: Cfg = { damping: 26, stiffness: 40, mass: 1 };
+const SNAP: Cfg = { damping: 26, stiffness: 520, mass: 0.45 };   // a saccade: there in about five frames
+const DIVE: Cfg = { damping: 24, stiffness: 330, mass: 0.55 };   // a quick zoom in
+const OUT: Cfg = { damping: 26, stiffness: 240, mass: 0.6 };     // a quick zoom out
+const SACCADE: Cfg = { damping: 20, stiffness: 230, mass: 0.6 }; // the Yes / No looks (as the user liked them)
+const SLOW: Cfg = { damping: 26, stiffness: 60, mass: 1 };
 const LIFT = 45;
-const FIELD = [[600, 353], [600, 409], [600, 534], [600, 746]]; // From, To, Out, the search button
 const KEYS: Key[] = [
-  [0, 960, 540, 1, SACCADE],
-  ...F.fields.map((t, k): Key => [t, FIELD[k][0], FIELD[k][1], 2.1, k === 0 ? DIVE : SACCADE]),
-  [F.fieldsOut, 960, 540, 1, BACK],
-  ...F.tour.map(([i, t], k): Key => [t - LAND, QUAD[i][0], QUAD[i][1] + LIFT, 1.75, k === 0 ? DIVE : SACCADE]),
-  [F.back1, 960, 540, 1, BACK],
+  [0, 960, 540, 1, SNAP],
+  // The mouse: one quick lean in on the search form, then out.
+  [F.clicks[0] - 12, 760, 500, 1.32, DIVE],
+  [F.clicksEnd, 960, 540, 1, OUT],
+  // Calibration: the eye follows the dot.
+  ...F.hops.map((t, k): Key => [t + 1, CAL[k][0], CAL[k][1], 1.22, k === 0 ? DIVE : SNAP]),
+  [F.calEnd, 960, 540, 1, OUT],
+  // The board: snap to each card, rest, snap on. Then out before the eyes close.
+  ...F.tour.map(([i, t], k): Key => [t - LAND, QUAD[i][0], QUAD[i][1] + LIFT, 1.75, k === 0 ? DIVE : SNAP]),
+  [F.back1, 960, 540, 1, OUT],
   [F.look5no - LAND, PAIR[1][0] - 120, PAIR[1][1] + 40, 1.22, DIVE],
   [F.look5yes - LAND, PAIR[0][0] + 60, PAIR[0][1] + 40, 1.22, SACCADE],
-  [F.back5, 960, 540, 1, BACK],
-  [F.push6, 780, 560, 1.22, SLOW],
-  [F.back6, 960, 540, 1, BACK],
+  [F.back5, 960, 540, 1, OUT],
+  [F.push6, 780, 560, 1.2, SLOW],
+  [F.back6, 960, 540, 1, OUT],
 ];
 function cameraAt(f: number, fps: number) {
   let [, cx, cy, s] = KEYS[0];
@@ -104,10 +183,10 @@ function cameraAt(f: number, fps: number) {
   }
   return { cx, cy, s: Math.max(1, s) };
 }
-// Fixational drift: the eye is never quite still. Small, slow, layered sines.
-const drift = (f: number) => [3 * Math.sin(f * 0.19) + 1.5 * Math.sin(f * 0.47 + 0.7), 2.5 * Math.sin(f * 0.23 + 1.3) + 1.2 * Math.sin(f * 0.61)];
+// Fixational drift while the eye rests: tiny and slow.
+const drift = (f: number) => [2.5 * Math.sin(f * 0.19) + 1.2 * Math.sin(f * 0.47 + 0.7), 2 * Math.sin(f * 0.23 + 1.3) + 1 * Math.sin(f * 0.61)];
 
-// ——— Glance's pick, frame by frame (CSS animations are off for deterministic frames) ———
+// ——— Glance's pick, frame by frame ———
 const PICK_CSS = `
 .film .gaze-grid[data-committed] .tile[data-state="picked"] { scale: var(--press, 1); }
 .film .gaze-grid[data-committed] .tile:not([data-state="picked"]) { opacity: var(--rest, .28) !important; scale: 1 !important; }
@@ -140,71 +219,52 @@ function Board({ st, tiles, cols, rows }: { st: ReturnType<typeof pickState>; ti
 
 // ——— The Stickies note ———
 // A copy of a macOS Stickies window: pale yellow paper, a slightly deeper title strip with the close box on the left
-// and the collapse box on the right, square to the screen. It pops out of the Stickies icon in the Dock (fast in,
-// soft settle) and drops back in.
-const NOTE_C = { x: 960, y: 452 };
-const STICKY = { paper: "#FFF8B0", bar: "#F6E985", edge: "rgba(120,100,0,.22)", ink: "#1d1d1f" };
+// and the collapse box on the right, square to the screen. Text in the system font, typed with a caret.
+const NOTE_C = { x: 960, y: 450 };
+const STICKY = { paper: "#FFF8B0", bar: "#F6E985", edge: "rgba(120,100,0,.22)", ink: "#1d1d1f", select: "#B4D5FE" };
 
-function noteOpen(f: number, fps: number) {
-  for (const [a, b] of NOTES) {
-    if (f < a || f > b + 12) continue;
-    const pIn = spring({ frame: f - a, fps, config: { damping: 15, stiffness: 190, mass: 0.7 } });
-    const pOut = Easing.in(Easing.cubic)(ramp(f, b, b + 11));
-    return { p: pIn * (1 - pOut), out: pOut };
-  }
-  return { p: 0, out: 0 };
-}
-
-function Words({ f, fps, text, at, leave }: { f: number; fps: number; text: string; at: number; leave?: number }) {
-  const words = text.split(" ");
-  return (
-    <>
-      {words.map((w, j) => {
-        const t0 = at + 4 + j * 2.4;
-        const p = spring({ frame: f - t0, fps, config: { damping: 18, stiffness: 210, mass: 0.6 } });
-        const q = leave != null ? Easing.in(Easing.cubic)(ramp(f, leave + j * 0.8, leave + 6 + j * 0.8)) : 0;
-        const glow = 1 - ramp(f, t0 + 4, t0 + 14);
-        return (
-          <span key={j} style={{ display: "inline-block", overflow: "hidden", verticalAlign: "top", paddingBottom: "0.12em", marginBottom: "-0.12em" }}>
-            <span style={{ display: "inline-block", transform: `translateY(${(1 - p) * 110 - q * 110}%)`, color: glow > 0 ? `color-mix(in oklch, #29A383 ${glow * 100}%, ${STICKY.ink})` : STICKY.ink }}>
-              {w}{j < words.length - 1 ? " " : ""}
-            </span>
-          </span>
-        );
-      })}
-    </>
-  );
+function noteState(f: number, fps: number) {
+  const n = F.notes.find((m) => f >= m.open && f <= m.close + CLOSE + 2);
+  if (!n) return null;
+  const pIn = spring({ frame: f - n.open, fps, config: { damping: 16, stiffness: 220, mass: 0.6 } });
+  const pOut = Easing.in(Easing.cubic)(ramp(f, n.close, n.close + CLOSE));
+  return { n, p: pIn * (1 - pOut) };
 }
 
 function StickyNote({ f, fps }: { f: number; fps: number }) {
-  const note = NOTES.find(([a, b]) => f >= a && f <= b + 12);
-  if (!note) return null;
-  const { p } = noteOpen(f, fps);
-  const [, , lines] = note;
+  const st = noteState(f, fps);
+  if (!st) return null;
+  const { n, p } = st;
   let li = 0;
-  for (let k = 0; k < lines.length; k++) if (f >= lines[k][0]) li = k;
-  const prev = li > 0 && f < lines[li][0] + 10 ? lines[li - 1] : null;
-  const [dx, dy] = [DOCK_ICON("stickies")[0] - NOTE_C.x, DOCK_ICON("stickies")[1] - NOTE_C.y];
-  // Genie-ish: it widens a beat before it grows tall, and rises out of the icon.
-  const pw = clamp(p * 1.15, 0, 1.2), ph = p;
-  const blur = Math.max(0, (1 - Math.min(1, p)) * 10);
+  for (let k = 0; k < n.lines.length; k++) if (f >= n.lines[k].at) li = k;
+  const line = n.lines[li];
+  // Before a new line is typed, the old one is selected (blue), then typed over.
+  const sel = n.lines[li + 1] && f >= n.lines[li + 1].at - SELECT && f < n.lines[li + 1].at;
+  const cur = sel ? n.lines[li] : line;
+  const shown = sel ? cur.text : cur.text.slice(0, cur.times.filter((t) => f >= t).length);
+  const lastKey = cur.times.filter((t) => f >= t).pop() ?? cur.at;
+  const typing = !sel && shown.length < cur.text.length && f >= cur.at;
+  const caretOn = !sel && (typing || f - lastKey < 3 || Math.floor((f - lastKey) / 15) % 2 === 0);
+  const [ix, iy] = DOCK_ICON("stickies");
+  const q = Math.min(1, p);
+  const blur = (1 - q) * 8;
   return (
     <div style={{
-      position: "absolute", left: NOTE_C.x, top: NOTE_C.y, width: 1000, transform: `translate(-50%, -50%) translate(${dx * (1 - Math.min(1, p))}px, ${dy * (1 - Math.min(1, p))}px) scale(${0.05 + 0.95 * pw}, ${0.05 + 0.95 * ph})`,
+      position: "absolute", left: NOTE_C.x, top: NOTE_C.y, width: 940,
+      transform: `translate(-50%, -50%) translate(${(ix - NOTE_C.x) * (1 - q)}px, ${(iy - NOTE_C.y) * (1 - q)}px) scale(${0.05 + 0.95 * clamp(p * 1.1, 0, 1.15)}, ${0.05 + 0.95 * p})`,
       opacity: clamp(p * 3, 0, 1), filter: blur > 0.3 ? `blur(${blur}px)` : undefined,
       background: STICKY.paper, borderRadius: 10, overflow: "hidden",
       boxShadow: `0 0 0 1px ${STICKY.edge}, 0 30px 70px -12px rgba(40,24,90,.45), 0 8px 20px rgba(40,24,90,.18)`,
     }}>
-      {/* Title strip: close box left, collapse box right, as Stickies draws them. */}
-      <div style={{ position: "relative", height: 40, background: STICKY.bar, borderBottom: `1px solid ${STICKY.edge}` }}>
-        <div style={{ position: "absolute", left: 16, top: 12, width: 15, height: 15, border: "1.5px solid rgba(90,75,0,.45)", borderRadius: 2 }} />
-        <div style={{ position: "absolute", right: 16, top: 12, width: 15, height: 15, border: "1.5px solid rgba(90,75,0,.45)", borderRadius: 2 }}>
+      <div style={{ position: "relative", height: 36, background: STICKY.bar, borderBottom: `1px solid ${STICKY.edge}` }}>
+        <div style={{ position: "absolute", left: 14, top: 10, width: 14, height: 14, border: "1.5px solid rgba(90,75,0,.45)", borderRadius: 2 }} />
+        <div style={{ position: "absolute", right: 14, top: 10, width: 14, height: 14, border: "1.5px solid rgba(90,75,0,.45)", borderRadius: 2 }}>
           <div style={{ position: "absolute", left: 2, right: 2, top: 4, height: 1.5, background: "rgba(90,75,0,.45)" }} />
         </div>
       </div>
-      <div style={{ position: "relative", padding: "0 56px", height: 2 * 110 + 76, boxSizing: "border-box", display: "flex", alignItems: "center", fontFamily: "var(--sys)", fontWeight: 700, fontSize: 100, lineHeight: 1.1, letterSpacing: -2.6 }}>
-        {prev && <div style={{ position: "absolute", left: 56, right: 56, top: 0, bottom: 0, display: "flex", alignItems: "center" }}><Words f={f} fps={fps} text={prev[1]} at={prev[0]} leave={lines[li][0]} /></div>}
-        <div style={{ position: "relative" }}><Words f={f} fps={fps} text={lines[li][1]} at={li > 0 ? lines[li][0] + 4 : lines[li][0]} /></div>
+      <div style={{ height: 250, boxSizing: "border-box", padding: "34px 50px", fontFamily: "var(--sys)", fontWeight: 600, fontSize: 84, lineHeight: 1.12, letterSpacing: -1.8, color: STICKY.ink, fontFeatureSettings: '"ss01"' }}>
+        <span style={{ background: sel ? STICKY.select : undefined, borderRadius: 3 }}>{shown}</span>
+        <span style={{ display: "inline-block", width: 4, height: 82, marginLeft: 3, verticalAlign: "-12px", background: STICKY.ink, opacity: caretOn ? 1 : 0 }} />
       </div>
     </div>
   );
@@ -225,17 +285,51 @@ function EyePill({ f, fps, open, look }: { f: number; fps: number; open: number;
   );
 }
 
+// ——— The mouse at the start, drawn on the page with each click's effect ———
+function MouseClicks({ f }: { f: number }) {
+  if (f < F.clicks[0] - 12 || f > F.clicksEnd + 8) return null;
+  const m = mouseAt(f);
+  const [mx, my] = [m.x - PAGE.x, m.y - PAGE.y];
+  const fade = 1 - ramp(f, F.clicksEnd, F.clicksEnd + 8);
+  const t = m.k >= 0 ? F.clicks[m.k] : -99;
+  const rp = (f - t) / 10;
+  const tg = m.k >= 0 ? TARGETS[m.k] : null;
+  const checkOff = f >= F.clicks[5]; // the checkbox is unticked by its click
+  return (
+    <div style={{ position: "absolute", inset: 0, opacity: fade }}>
+      {checkOff && <div style={{ position: "absolute", left: 274, top: 520, width: 24, height: 24, borderRadius: 4, background: "#fff", boxShadow: `inset 0 0 0 2px ${T.sub}` }} />}
+      {f >= F.clicks[2] && (
+        <>
+          <div style={{ position: "absolute", left: 274, top: 303, width: 117, height: 37, background: "#fff", border: `1px solid ${T.line}`, borderRadius: "8px 0 0 8px", boxSizing: "border-box", display: "grid", placeItems: "center", fontSize: 16, color: T.sub, fontFamily: T.sys }}>One-way</div>
+          <div style={{ position: "absolute", left: 391, top: 303, width: 117, height: 37, background: T.blueTint, boxShadow: `${T.blue} 0 0 0 2px inset`, boxSizing: "border-box", display: "grid", placeItems: "center", fontSize: 16, fontWeight: 600, color: T.blue, fontFamily: T.sys }}>Return</div>
+        </>
+      )}
+      {tg && tg.kind !== "check" && tg.kind !== "toggle" && (
+        <div style={{
+          position: "absolute", left: tg.box[0] - 3, top: tg.box[1] - 3, width: tg.box[2] + 6, height: tg.box[3] + 6, borderRadius: 6,
+          boxShadow: tg.kind === "link" ? undefined : `0 0 0 2px ${T.mint}`, borderBottom: tg.kind === "link" ? `2px solid ${T.ink}` : undefined,
+          background: tg.kind === "button" && rp < 0.6 ? "rgba(0,0,0,.18)" : undefined,
+        }} />
+      )}
+      {/* Screen Studio-style click ring */}
+      {rp >= 0 && rp <= 1 && (
+        <div style={{ position: "absolute", left: mx, top: my, width: 44, height: 44, margin: -22, borderRadius: "50%", background: "rgba(20,20,30,.16)", border: "2px solid rgba(20,20,30,.35)", transform: `scale(${0.4 + rp * 0.9})`, opacity: 1 - rp }} />
+      )}
+      {/* The macOS pointer */}
+      <svg viewBox="0 0 24 24" style={{ position: "absolute", left: mx - 5, top: my - 3, width: 34, height: 34, filter: "drop-shadow(0 2px 3px rgba(0,0,0,.35))", transform: `scale(${rp >= 0 && rp < 0.4 ? 0.9 : 1})`, transformOrigin: "5px 3px" }}>
+        <path d="M5 3 L5 19.5 L9.2 15.6 L12 21.6 L14.6 20.4 L11.9 14.6 L17.6 14.6 Z" fill="#000" stroke="#fff" strokeWidth="1.4" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
 // ——— Glance clicks and types: the parts lift out of the page ———
-// Each part starts where it sits on the page, lifts to the middle, big, and the cursor (the extension's agent
-// cursor and label) clicks or types. Then it settles into a slot round the edge as the next one lifts.
 type Piece = { w: number; h: number; k: number; from: [number, number]; slot: [number, number, number]; label: string; at: [number, number] };
 const PIECES: Piece[] = [
-  { w: 352, h: 115, k: 2.1, from: [600, 381], slot: [330, 250, -2.5], label: "Type the stations", at: [300, 28] },
-  { w: 352, h: 58, k: 2.1, from: [600, 534], slot: [320, 480, 1.5], label: "Pick Saturday 14 December, after 09:00", at: [300, 29] },
-  { w: 352, h: 64, k: 2.1, from: [600, 610], slot: [340, 690, -1], label: "Add the Disabled Persons Railcard", at: [300, 32] },
-  { w: 352, h: 48, k: 2.1, from: [600, 746], slot: [1590, 240, 2], label: "Search", at: [176, 24] },
-  { w: 760, h: 92, k: 1.2, from: [780, 540], slot: [1600, 450, -1.5], label: "Pick the 09:30, direct", at: [380, 40] },
-  { w: 440, h: 92, k: 1.8, from: [1352, 560], slot: [1560, 690, 1.2], label: "Add Passenger Assist", at: [28, 26] },
+  { w: 352, h: 115, k: 2.1, from: [600, 381], slot: [330, 270, -2.5], label: "Type the stations", at: [300, 28] },
+  { w: 352, h: 48, k: 2.1, from: [600, 746], slot: [330, 640, 1.5], label: "Search", at: [176, 24] },
+  { w: 760, h: 92, k: 1.2, from: [780, 540], slot: [1600, 270, -1.5], label: "Pick the 09:30, direct", at: [380, 40] },
+  { w: 440, h: 92, k: 1.8, from: [1352, 560], slot: [1580, 640, 1.2], label: "Add Passenger Assist", at: [28, 26] },
   { w: 336, h: 48, k: 2.1, from: [1352, 700], slot: [960, 500, 0], label: "Continue to payment", at: [168, 24] },
 ];
 const STAGE: [number, number] = [960, 500];
@@ -244,15 +338,16 @@ const SLOT_K = 0.48;
 function pieceBox(f: number, fps: number, i: number) {
   const t = F.steps[i], next = F.steps[i + 1] ?? Infinity;
   const p = PIECES[i];
-  const pIn = spring({ frame: f - t, fps, config: { damping: 16, stiffness: 150, mass: 0.8 } });
-  const pSlot = i < 6 ? spring({ frame: f - (next - 4), fps, config: { damping: 18, stiffness: 130, mass: 0.9 } }) : 0;
+  const cfg = { damping: 17, stiffness: 190, mass: 0.7 };
+  const pIn = spring({ frame: f - t, fps, config: cfg });
+  const pSlot = i < PIECES.length - 1 ? spring({ frame: f - (next - 4), fps, config: { damping: 18, stiffness: 150, mass: 0.8 } }) : 0;
   const pOut = ease(ramp(f, F.montEnd, F.montEnd + 12));
   const [sx, sy, sr] = p.slot;
   const ox = p.from[0] + (STAGE[0] - p.from[0]) * pIn, oy = p.from[1] + (STAGE[1] - p.from[1]) * pIn;
   const cx = ox + (sx - STAGE[0]) * pSlot, cy = oy + (sy - STAGE[1]) * pSlot + pOut * 700;
   const k = (1 + (p.k - 1) * pIn) * (1 - (1 - SLOT_K) * pSlot);
   const rot = sr * pSlot + Math.sin(pIn * Math.PI) * -3;
-  const blur = Math.min(10, Math.abs(spring({ frame: f - t - 1, fps, config: { damping: 16, stiffness: 150, mass: 0.8 } }) - pIn) * 120 + pOut * 18);
+  const blur = Math.min(10, Math.abs(spring({ frame: f - t - 1, fps, config: cfg }) - pIn) * 120 + pOut * 18);
   return { cx, cy, k, rot, blur, lift: pIn, vis: f >= t };
 }
 function targetOf(i: number, sub = 0): [number, number] {
@@ -261,16 +356,16 @@ function targetOf(i: number, sub = 0): [number, number] {
   return [STAGE[0] + (ax - p.w / 2) * p.k, STAGE[1] + (ay - p.h / 2) * p.k];
 }
 const CURSOR: [number, [number, number], string][] = [
-  [F.steps[0] + 16, targetOf(0, 0), "Type London Kings Cross"],
-  [F.steps[0] + 40, targetOf(0, 1), "Type York"],
-  ...[1, 2, 3, 4, 5, 6].map((i): [number, [number, number], string] => [F.steps[i] + 14, targetOf(i), PIECES[i].label]),
+  [F.steps[0] + 14, targetOf(0, 0), "Type London Kings Cross"],
+  [F.steps[0] + 34, targetOf(0, 1), "Type York"],
+  ...[1, 2, 3, 4].map((i): [number, [number, number], string] => [F.steps[i] + 12, targetOf(i), PIECES[i].label]),
 ];
 function cursorAt(f: number): { x: number; y: number; label: string } {
   let x = 1300, y = 880, label = CURSOR[0][2];
   for (const [t, xy, l] of CURSOR) {
-    const a = t - 10;
+    const a = t - 8;
     if (f < a) break;
-    const p = ease(ramp(f, a, t));
+    const p = Easing.out(Easing.cubic)(ramp(f, a, t));
     x += (xy[0] - x) * p; y += (xy[1] - y) * p;
     label = l;
   }
@@ -280,23 +375,21 @@ function cursorAt(f: number): { x: number; y: number; label: string } {
 function Montage({ f, fps }: { f: number; fps: number }) {
   const s = F.steps;
   if (f < s[0] || f > F.montEnd + 14) return null;
-  const typed = (str: string, a: number) => str.slice(0, clamp(Math.floor((f - a) * 1.5), 0, str.length));
+  const typedFrom = (str: string, a: number) => str.slice(0, typeTimes(str, a, 7).filter((t) => f >= t).length);
   const caret = Math.floor(f / 8) % 2 === 0;
-  const from = typed(FILLED.from!, s[0] + 18), to = f >= s[0] + 42 ? typed(FILLED.to!, s[0] + 42) : "";
-  const focus = f >= s[1] ? undefined : f >= s[0] + 40 ? "to" : f >= s[0] + 16 ? "from" : undefined;
-  const press = (i: number) => (inRange(f, s[i] + 14, s[i] + 20) ? 0.97 : 1);
+  const from = typedFrom(FILLED.from!, s[0] + 15), to = f >= s[0] + 35 ? typedFrom(FILLED.to!, s[0] + 35) : "";
+  const focus = f >= s[1] ? undefined : f >= s[0] + 34 ? "to" : f >= s[0] + 14 ? "from" : undefined;
+  const press = (i: number) => (inRange(f, s[i] + 12, s[i] + 18) ? 0.97 : 1);
   const parts = [
     <PieceFromTo from={from || undefined} to={to || undefined} focus={focus} caret={caret} />,
-    <PieceOut value={f >= s[1] + 16 ? FILLED.out : undefined} focus={inRange(f, s[1] + 14, s[2])} />,
-    <PiecePassengers set={f >= s[2] + 16} focus={inRange(f, s[2] + 14, s[3])} />,
-    <PieceButton label="Find cheap-ish tickets" press={press(3)} />,
-    <PieceJourney selected={f >= s[4] + 15} />,
-    <PieceAssist on={f >= s[5] + 15} />,
-    <PieceButton label="Continue" w={336} press={press(6)} />,
+    <PieceButton label="Find cheap-ish tickets" press={press(1)} />,
+    <PieceJourney selected={f >= s[2] + 13} />,
+    <PieceAssist on={f >= s[3] + 13} />,
+    <PieceButton label="Continue" w={336} press={press(4)} />,
   ];
   const cur = cursorAt(f);
-  const clickAt = CURSOR.map(([t]) => t).filter((t) => f >= t && f < t + 16).pop();
-  const rp = clickAt != null ? (f - clickAt) / 16 : -1;
+  const clickAt = CURSOR.map(([t]) => t).filter((t) => f >= t && f < t + 14).pop();
+  const rp = clickAt != null ? (f - clickAt) / 14 : -1;
   const cursorIn = ease(ramp(f, s[0] + 4, s[0] + 10)) * (1 - ease(ramp(f, F.montEnd, F.montEnd + 10)));
   return (
     <>
@@ -332,7 +425,7 @@ export function Film() {
   const { fps } = useVideoConfig();
 
   if (f >= F.cut) {
-    const blink = inRange(f, F.cut + 40, F.cut + 45) ? 0 : 1;
+    const blink = inRange(f, F.cut + 32, F.cut + 37) ? 0 : 1;
     return (
       <AbsoluteFill style={{ background: "#000", alignItems: "center", justifyContent: "center", color: "#fff", fontFamily: "var(--font-sans)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 34 }}>
@@ -354,31 +447,44 @@ export function Film() {
   const blinks = f >= F.blink2 + 3 ? 2 : f >= F.blink1 + 3 ? 1 : 0;
   const showBlinks = inRange(f, F.blink1 + 3, F.open1 + 2);
 
-  const page = f >= F.confirmed ? "confirmed" : f >= F.steps[4] ? "results" : "home";
+  // Calibration: the page goes near-white and the black dot hops (250 ms ease-out).
+  const calOn = ease(ramp(f, F.hops[0] - 6, F.hops[0])) * (1 - ease(ramp(f, F.calEnd, F.calEnd + 6)));
+  let dot: [number, number] | null = null;
+  if (inRange(f, F.hops[0] - 6, F.calEnd + 6)) {
+    let k = 0;
+    for (let i = 0; i < F.hops.length; i++) if (f >= F.hops[i]) k = i;
+    const from = CAL[Math.max(0, k - 1)], to = CAL[k];
+    const e = k === 0 ? 1 : Easing.out(Easing.cubic)(ramp(f, F.hops[k], F.hops[k] + 7.5));
+    dot = [from[0] + (to[0] - from[0]) * e - PAGE.x, from[1] + (to[1] - from[1]) * e - PAGE.y];
+  }
+
+  const page = f >= F.confirmed ? "confirmed" : f >= F.steps[2] ? "results" : "home";
   const url = page === "confirmed" ? `${STRAINLINE_URL}/book/confirmation` : page === "results" ? `${STRAINLINE_URL}/book/results` : STRAINLINE_URL;
   const confirmedIn = ease(ramp(f, F.confirmed, F.confirmed + 8));
 
   // Camera = the eye, with motion blur from speed and a little drift while it rests.
   const c = cameraAt(f, fps), c0 = cameraAt(f - 1, fps);
   const zoomAmt = clamp((c.s - 1) / 0.75, 0, 1);
-  const [dx, dy] = drift(f).map((v) => v * zoomAmt);
+  const [dx, dy] = drift(f).map((v) => v * zoomAmt * (holding ? 0.2 : 1));
   const tx = clamp(960 - c.cx * c.s + dx, 1920 - 1920 * c.s, 0);
   const ty = clamp(540 - c.cy * c.s + dy, 1080 - 1080 * c.s, 0);
   const speed = Math.hypot((c.cx - c0.cx) * c.s, (c.cy - c0.cy) * c.s) + Math.abs(c.s - c0.s) * 450;
-  const blur = Math.min(5, speed / 34);
+  const blur = Math.min(7, speed / 26);
 
-  // The note and the montage dim what's behind them a little, so they read cleanly.
-  const note = noteOpen(f, fps);
+  const note = noteState(f, fps);
+  const noteP = note ? clamp(note.p, 0, 1) : 0;
   const montOn = ease(ramp(f, F.steps[0] - 6, F.steps[0] + 6)) * (1 - ease(ramp(f, F.montEnd + 2, F.montEnd + 14)));
-  const shade = Math.max(clamp(note.p, 0, 1) * 0.22, montOn * 0.5);
+  const shade = Math.max(noteP * 0.22, montOn * 0.5);
 
   const montage = inRange(f, F.steps[0], F.montEnd + 10);
-  const cur = cursorAt(f);
+  const cur = cursorAt(f), mouse = mouseAt(f);
+  const clicking = inRange(f, F.clicks[0] - 12, F.clicksEnd);
   const look: [number, number] = montage
     ? [clamp((cur.x - 960) / 600, -1, 1), clamp((cur.y - 700) / 300, -1, 1)]
-    : note.p > 0.5 ? [0.2, -0.8] : [clamp((c.cx - 960) / 560, -1, 1), clamp((c.cy - 560) / 260, -1, 1)];
+    : clicking ? [clamp((mouse.x - 960) / 600, -1, 1), clamp((mouse.y - 600) / 300, -1, 1)]
+    : noteP > 0.5 ? [0.2, -0.8] : [clamp((c.cx - 960) / 560, -1, 1), clamp((c.cy - 560) / 260, -1, 1)];
   const shut = inRange(f, F.blink1, F.blink1 + 4) || inRange(f, F.blink2, F.blink2 + 4) || holding;
-  const app = note.p > 0.5 ? "Stickies" : "Chrome";
+  const app = noteP > 0.5 ? "Stickies" : "Chrome";
 
   return (
     <AbsoluteFill className="film" style={{ background: "#000", overflow: "hidden" }}>
@@ -389,6 +495,9 @@ export function Film() {
         <ChromeWindow {...WIN} url={url} title={STRAINLINE_TITLE} favicon={<StrainlineFavicon />} style={montOn > 0.01 ? { filter: `blur(${montOn * 7}px)` } : undefined}>
           {page === "home" ? <HomePage search={{}} /> : <ResultsPage />}
           {page === "confirmed" && <div style={{ position: "absolute", inset: 0, opacity: confirmedIn }}><ConfirmedPage /></div>}
+          <MouseClicks f={f} />
+          {calOn > 0 && <div className="layer dim" style={{ opacity: calOn }} />}
+          {dot && <div className="cal-dot" style={{ position: "absolute", left: dot[0], top: dot[1], opacity: calOn }} />}
           {veil > 0 && <div className="layer veil" data-on="" style={{ opacity: veil }} />}
           <Board st={b1} tiles={ACTIONS} cols={2} rows={2} />
           <Board st={b5} tiles={CONFIRM} cols={2} rows={1} />
@@ -403,12 +512,16 @@ export function Film() {
       <StickyNote f={f} fps={fps} />
       <EyePill f={f} fps={fps} open={shut ? 0 : 1} look={look} />
 
-      {/* Glance's own sounds (sim/look/states.js). No music. */}
+      {/* Sound: Glance's own (sim/look/states.js), and its click for every mouse and agent click. No music. */}
       {boards.flatMap((b) => b.gaze.map(([, t]) => <Sequence key={"g" + t} from={t}><Audio src={staticFile("sfx/tick.wav")} /></Sequence>))}
+      {F.hops.map((t) => <Sequence key={"h" + t} from={t}><Audio src={staticFile("sfx/tick.wav")} volume={0.6} /></Sequence>)}
       {boards.map((b) => <Sequence key={"c" + b.close} from={b.close}><Audio src={staticFile("sfx/hold.wav")} /></Sequence>)}
       {boards.map((b) => <Sequence key={"f" + b.flash} from={b.flash}><Audio src={staticFile("sfx/chime.wav")} /></Sequence>)}
       {[F.blink1, F.blink2].map((t) => <Sequence key={"b" + t} from={t + 3}><Audio src={staticFile("sfx/tick.wav")} volume={0.6} /></Sequence>)}
-      {CURSOR.map(([t]) => <Sequence key={"k" + t} from={t}><Audio src={staticFile("sfx/click.wav")} /></Sequence>)}
+      {[...F.clicks, ...CURSOR.map(([t]) => t)].map((t) => <Sequence key={"k" + t} from={t}><Audio src={staticFile("sfx/click.wav")} /></Sequence>)}
     </AbsoluteFill>
   );
 }
+
+// For checking stills: frames at each beat.
+export const FILM_CHECK = F;
