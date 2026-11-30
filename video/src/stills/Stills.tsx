@@ -4,7 +4,7 @@ import { Dock, MenuBar, Notification, Wallpaper } from "../mac/Desktop";
 import { ChromeWindow } from "../mac/ChromeWindow";
 import { GlanceMark } from "../mac/icons";
 import { JourneyPage, NorthboundFavicon, SearchPage } from "../site/Northbound";
-import { Board, GlanceChip, LooseTile, TRAIN_TILES } from "../glance/Glance";
+import { Board, EyesLight, GlanceChip, LooseTile, TRAIN_TILES } from "../glance/Glance";
 // @ts-ignore plain JS from the extension
 import { confirmTiles } from "glance-overlay/layouts.js";
 
@@ -95,6 +95,41 @@ export function S4() {
     </>
   );
 }
+
+// 4a to 4d: picking with closed eyes, exactly as the extension does it, on the page in Chrome.
+// Station help is tile 2 (bottom left). The chip's eye closes with the user's.
+function PickBeat({ beat }: { beat: "look" | "closed" | "flash" | "picked" }) {
+  const picked = beat === "picked";
+  const chip = {
+    look: "Look at Station help. It turns green.",
+    closed: "Close your eyes on it. The screen goes dark, so you feel it start.",
+    flash: "One warm flash: it's picked. Open your eyes.",
+    picked: "Station help added.",
+  }[beat];
+  return (
+    <Mac>
+      <Wallpaper />
+      <MenuBar />
+      <Train>
+        <SearchPage />
+        <Board
+          tiles={TRAIN_TILES}
+          looking={picked ? -1 : 2}
+          progress={beat === "closed" ? 0.15 : 0}
+          closed={beat === "closed"}
+          selection={picked ? { cell: 2, state: "picked", tag: "Station help added" } : undefined}
+        />
+        <EyesLight dim={beat === "closed"} p={0.15} flash={beat === "flash" ? 1 : 0} />
+      </Train>
+      <Dock badge="1" />
+      <GlanceChip text={chip} open={beat === "closed" || beat === "flash" ? 0 : 1} />
+    </Mac>
+  );
+}
+export const S4a = () => <PickBeat beat="look" />;
+export const S4b = () => <PickBeat beat="closed" />;
+export const S4c = () => <PickBeat beat="flash" />;
+export const S4d = () => <PickBeat beat="picked" />;
 
 // 5. Back in the window. Glance filled the booking in; one question left.
 export function S5() {

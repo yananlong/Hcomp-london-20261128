@@ -16,14 +16,27 @@ export const TRAIN_TILES: TileData[] = [
 
 // The board on a page: veil plus the 2 × 2 (or any shape) grid, inside a ChromeWindow page.
 export function Board({
-  tiles, cols = 2, rows = 2, looking = -1, selection, veil = true,
+  tiles, cols = 2, rows = 2, looking = -1, progress = 0, closed = false, selection, veil = true,
 }: {
-  tiles: TileData[]; cols?: number; rows?: number; looking?: number; selection?: { cell: number; state: string; tag?: string }; veil?: boolean;
+  tiles: TileData[]; cols?: number; rows?: number; looking?: number; progress?: number; closed?: boolean;
+  selection?: { cell: number; state: string; tag?: string }; veil?: boolean;
 }) {
   return (
     <>
       {veil && <div className="layer veil" data-on="" />}
-      <GazeGrid cols={cols} rows={rows} tiles={tiles} visible looking={looking} selection={selection} skin="glass" />
+      <GazeGrid cols={cols} rows={rows} tiles={tiles} visible looking={looking} progress={progress} closed={closed} selection={selection} skin="glass" />
+    </>
+  );
+}
+
+// The eyes-closed light, with the extension's own classes (EyesClosedLight.jsx).
+// dim: the hold has started, p is the timer (0 to 1). flash: the peak of the one warm flash (0 to 1).
+// Stills have animations off, so the flash's opacity is set here instead of by its keyframes.
+export function EyesLight({ dim, p = 0, flash = 0 }: { dim?: boolean; p?: number; flash?: number }) {
+  return (
+    <>
+      <div className="layer eyes-dim" data-on={dim || undefined} style={{ ["--p" as string]: dim ? p : 0 }} />
+      {flash > 0 && <div className="layer eyes-flash" style={{ opacity: flash }} />}
     </>
   );
 }

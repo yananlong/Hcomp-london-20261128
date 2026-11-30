@@ -1,7 +1,7 @@
 import React from "react";
 import { Still, continueRender, delayRender, staticFile } from "remotion";
 import "./styles.css";
-import { S1, S2, S3, S4, S5, S6, S7 } from "./stills/Stills";
+import { S1, S2, S3, S4, S4a, S4b, S4c, S4d, S5, S6, S7 } from "./stills/Stills";
 
 // Hyperlegible Sans, the extension's own font, loaded before any frame is drawn.
 const fontsReady = delayRender("Hyperlegible Sans");
@@ -22,6 +22,10 @@ export function Root() {
       <Still id="s2-board" component={S2} {...size} />
       <Still id="s3-collage" component={S3} {...size} />
       <Still id="s4-closeup" component={S4} {...size} />
+      <Still id="s4a-look" component={S4a} {...size} />
+      <Still id="s4b-closed" component={S4b} {...size} />
+      <Still id="s4c-flash" component={S4c} {...size} />
+      <Still id="s4d-picked" component={S4d} {...size} />
       <Still id="s5-confirm" component={S5} {...size} />
       <Still id="s6-result" component={S6} {...size} />
       <Still id="s7-end" component={S7} {...size} />

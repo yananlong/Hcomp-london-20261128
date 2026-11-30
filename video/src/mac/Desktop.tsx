@@ -1,6 +1,5 @@
 import React from "react";
 import { AbsoluteFill, Img, staticFile } from "remotion";
-import { ChromeIcon, FinderIcon, MessagesIcon, SettingsIcon } from "./icons";
 
 // The Mac: brown wallpaper (the user's reference, darkened in the middle so white UI stands out),
 // film grain and faint scan lines like the reference, a menu bar with the notch, and a floating Dock.
@@ -63,12 +62,12 @@ function StatusIcons() {
   );
 }
 
-const APPS = [
-  { id: "finder", Icon: FinderIcon },
-  { id: "messages", Icon: MessagesIcon },
-  { id: "chrome", Icon: ChromeIcon },
-  { id: "settings", Icon: SettingsIcon },
-];
+// The real macOS icons, rendered from the installed apps (NSWorkspace), so the Dock is one-to-one Apple.
+export function AppIcon({ id, size }: { id: string; size: number }) {
+  return <Img src={staticFile(`dock/${id}.png`)} style={{ width: size, height: size, display: "block" }} />;
+}
+
+const APPS = ["finder", "messages", "chrome", "settings"];
 
 export function Dock({ running = ["finder", "chrome"], badge }: { running?: string[]; badge?: string }) {
   return (
@@ -79,9 +78,9 @@ export function Dock({ running = ["finder", "chrome"], badge }: { running?: stri
         backdropFilter: "blur(30px) saturate(1.4)", boxShadow: "0 12px 34px rgba(25,8,2,.28)",
       }}
     >
-      {APPS.map(({ id, Icon }) => (
+      {APPS.map((id) => (
         <div key={id} style={{ position: "relative", width: 70, height: 70 }}>
-          <Icon size={70} />
+          <AppIcon id={id} size={70} />
           {badge && id === "messages" && (
             <div style={{ position: "absolute", right: -4, top: -4, minWidth: 24, height: 24, borderRadius: 12, background: "#FF3B30", color: "#fff", fontFamily: "var(--sys)", fontSize: 14, fontWeight: 600, display: "grid", placeItems: "center", padding: "0 6px" }}>{badge}</div>
           )}
@@ -102,7 +101,7 @@ export function Notification({ from, text, icon, style }: { from: string; text: 
         boxShadow: "0 0 0 1px rgba(0,0,0,.08), 0 14px 34px rgba(25,8,2,.3)", fontFamily: "var(--sys)", color: "#1d1d1f", ...style,
       }}
     >
-      {icon ?? <MessagesIcon size={44} />}
+      {icon ?? <AppIcon id="messages" size={44} />}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: 600 }}>
           <span>{from}</span><span style={{ fontWeight: 400, fontSize: 13, color: "#86868b" }}>now</span>
