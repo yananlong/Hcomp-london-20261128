@@ -1,6 +1,7 @@
 import React from "react";
-import { Still, continueRender, delayRender, staticFile } from "remotion";
+import { Composition, Still, continueRender, delayRender, staticFile } from "remotion";
 import "./styles.css";
+import { Draft10 } from "./draft/Draft10";
 import { S1, S2, S3, S4, S4a, S4b, S4c, S4d, S5, S5a, S6, S7 } from "./stills/Stills";
 
 // Fonts, loaded before any frame is drawn: Hyperlegible Sans (the extension's own font) and
@@ -23,6 +24,7 @@ const size = { width: 1920, height: 1080 };
 export function Root() {
   return (
     <>
+      <Composition id="draft10" component={Draft10} durationInFrames={300} fps={30} {...size} />
       <Still id="s1-mac" component={S1} {...size} />
       <Still id="s2-board" component={S2} {...size} />
       <Still id="s3-collage" component={S3} {...size} />

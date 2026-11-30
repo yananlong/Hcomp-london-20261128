@@ -9,7 +9,7 @@ export function MessagesWindow({ x, y, w = 600, h = 560, contact, messages }: { 
       style={{
         position: "absolute", left: x, top: y, width: w, height: h, borderRadius: 14, overflow: "hidden", background: "#fff",
         fontFamily: "var(--sys)", display: "flex", flexDirection: "column",
-        boxShadow: "0 0 0 1px rgba(20,8,2,.28), 0 34px 90px rgba(28,9,2,.5), 0 10px 24px rgba(28,9,2,.28)",
+        boxShadow: "0 0 0 1px rgba(30,20,70,.28), 0 34px 90px rgba(48,32,110,.5), 0 10px 24px rgba(48,32,110,.28)",
       }}
     >
       <div style={{ height: 64, display: "flex", alignItems: "center", gap: 14, padding: "0 18px", borderBottom: "1px solid #ECECEC", background: "#F6F6F6" }}>

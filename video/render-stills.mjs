@@ -7,7 +7,7 @@ const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts"), webpac
 const comps = await getCompositions(serveUrl);
 const only = process.argv.slice(2);
 for (const c of comps) {
-  if (only.length && !only.includes(c.id)) continue;
+  if (only.length ? !only.includes(c.id) : c.durationInFrames > 1) continue;
   await renderStill({ serveUrl, composition: c, output: `out/${c.id}.png` });
   console.log("rendered", c.id);
 }

@@ -57,7 +57,7 @@ export function LooseTile({
       style={{
         position: "absolute", inset: "auto", left: x, top: y, width: w, height: h, padding: 0, display: "grid",
         borderRadius: 22, background: "rgba(246,245,242,.96)", transform: `rotate(${rotate}deg)`,
-        boxShadow: "0 30px 60px -20px rgba(28,9,2,.55), 0 8px 18px rgba(28,9,2,.22)", ...style,
+        boxShadow: "0 30px 60px -20px rgba(48,32,110,.55), 0 8px 18px rgba(48,32,110,.22)", ...style,
       }}
     >
       <Tile title={tile.title} detail={tile.detail} state={state} tag={tag} h="start" v="end" />
@@ -80,7 +80,7 @@ export function GlanceChip({
       style={{
         position: "absolute", left: x, top: y, transform: "translate(-50%, -100%)", display: "flex", alignItems: "center", gap: 16,
         padding: "12px 26px 12px 12px", borderRadius: 18, background: "#141414", color: "#fff",
-        boxShadow: "0 0 0 1px rgba(255,255,255,.08), 0 18px 40px -10px rgba(10,3,0,.6)", whiteSpace: "nowrap",
+        boxShadow: "0 0 0 1px rgba(255,255,255,.08), 0 18px 40px -10px rgba(30,20,70,.6)", whiteSpace: "nowrap",
       }}
     >
       <GlanceMark size={50} open={open} />

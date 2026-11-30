@@ -37,7 +37,7 @@ export function MenuBar({ app = "Chrome", time = "Sat 14 Dec  09:41" }: { app?: 
       style={{
         position: "absolute", left: 0, top: 0, right: 0, height: 36, display: "flex", alignItems: "center", gap: 24,
         padding: "0 22px", color: "#fff", fontFamily: "var(--sys)", fontSize: 15, fontWeight: 500, letterSpacing: 0,
-        textShadow: "0 1px 2px rgba(0,0,0,.18)", background: "rgba(48,20,12,.16)", backdropFilter: "blur(24px)",
+        textShadow: "0 1px 2px rgba(0,0,0,.18)", background: "rgba(60,40,130,.16)", backdropFilter: "blur(24px)",
       }}
     >
       <svg width="16" height="19" viewBox="0 0 22 26" fill="#fff" style={{ marginRight: 2 }}>
@@ -78,8 +78,8 @@ export function Dock({ running = ["finder", "chrome"], badge }: { running?: stri
     <div
       style={{
         position: "absolute", left: "50%", bottom: 12, transform: "translateX(-50%)", display: "flex", gap: 10, padding: "9px 12px 12px",
-        borderRadius: 26, background: "rgba(255,240,230,.17)", border: "1px solid rgba(255,240,230,.3)",
-        backdropFilter: "blur(30px) saturate(1.4)", boxShadow: "0 12px 34px rgba(25,8,2,.28)",
+        borderRadius: 26, background: "rgba(255,255,255,.17)", border: "1px solid rgba(255,255,255,.3)",
+        backdropFilter: "blur(30px) saturate(1.4)", boxShadow: "0 12px 34px rgba(48,32,110,.28)",
       }}
     >
       {APPS.map((id) => (
@@ -102,7 +102,7 @@ export function Notification({ from, text, icon, style }: { from: string; text: 
       style={{
         position: "absolute", top: 50, right: 18, width: 400, display: "flex", gap: 14, alignItems: "center", padding: "14px 16px",
         borderRadius: 20, background: "rgba(246,244,242,.86)", backdropFilter: "blur(30px) saturate(1.6)",
-        boxShadow: "0 0 0 1px rgba(0,0,0,.08), 0 14px 34px rgba(25,8,2,.3)", fontFamily: "var(--sys)", color: "#1d1d1f", ...style,
+        boxShadow: "0 0 0 1px rgba(0,0,0,.08), 0 14px 34px rgba(48,32,110,.3)", fontFamily: "var(--sys)", color: "#1d1d1f", ...style,
       }}
     >
       {icon ?? <AppIcon id="messages" size={44} />}

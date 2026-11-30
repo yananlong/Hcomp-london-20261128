@@ -17,7 +17,7 @@ export function ChromeWindow({
       style={{
         position: "absolute", left: x, top: y, width: w, height: h, borderRadius: 12, overflow: "hidden", background: "#fff",
         display: "flex", flexDirection: "column", fontFamily: "var(--sys)",
-        boxShadow: "0 0 0 1px rgba(20,8,2,.28), 0 34px 90px rgba(28,9,2,.5), 0 10px 24px rgba(28,9,2,.28)", ...style,
+        boxShadow: "0 0 0 1px rgba(30,20,70,.28), 0 34px 90px rgba(48,32,110,.5), 0 10px 24px rgba(48,32,110,.28)", ...style,
       }}
     >
       {/* Tab strip */}
