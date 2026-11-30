@@ -85,7 +85,9 @@ const F = (() => {
   const clicks = Array.from({ length: 8 }, (_, k) => clicks0 + k * CLICK);
   const clicksEnd = clicks[7] + 12;
   t = clicksEnd + 8;
-  note(["That's hard if you can't use your hands.", "Glance lets you use them with your eyes."]);
+  // Sources: WHO spinal cord injury fact sheet (over 15 million people); stroke, ALS and MS often take hand function too.
+  note(["Over 15 million people live with a spinal cord injury.", "Millions more with stroke, ALS or MS.", "For many, the web is out of reach."]);
+  note(["With Glance, your eyes are enough."]);
   note(["Set it up once: follow the dot."]);
   const hops = Array.from({ length: 5 }, (_, k) => t + 6 + k * 10);
   const calEnd = hops[4] + 12;
@@ -98,14 +100,14 @@ const F = (() => {
   const back1 = g0 + 80;
   t = back1 + 10;
   note(["A long blink picks it."]);
-  const close1 = t + 4, flash1 = close1 + 28, hide1 = flash1 + 24;
+  const close1 = t + 4, flash1 = close1 + 28, hide1 = flash1 + 34;
   t = hide1 + 2;
   note(["Glance clicks and types for you."]);
   const steps = [t + 4, t + 50, t + 72, t + 94, t + 116];
   const montEnd = steps[4] + 34;
   t = montEnd + 10;
   note(["You stay in control."]);
-  const open5 = t + 2, look5no = open5 + 22, look5yes = look5no + 20, back5 = look5yes + 14, close5 = back5 + 10, flash5 = close5 + 28, hide5 = flash5 + 24;
+  const open5 = t + 2, look5no = open5 + 22, look5yes = look5no + 20, back5 = look5yes + 14, close5 = back5 + 10, flash5 = close5 + 28, hide5 = flash5 + 34;
   const confirmed = hide5 + 2, push6 = confirmed + 6, back6 = push6 + 44;
   t = back6 + 10;
   const last = note(["No hands. No voice. Just a glance."], 24);
@@ -203,8 +205,9 @@ function pickState(f: number, fps: number, b: Pick) {
   const press = picked && pt <= 1 ? interpolate(pt, [0, 0.3, 0.7, 1], [1, 0.96, 1.008, 1]) : 1;
   const rest = interpolate(f, [b.flash, b.flash + 4], [1, 0.28], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const dim = holding ? Math.min(1, (f - b.close) / 4) * (0.95 - 0.23 * hold) : 0;
-  const ft = (f - b.flash) / (0.34 * fps);
-  const flash = ft >= 0 && ft <= 1 ? interpolate(ft, [0, 0.05, 0.25, 1], [0, 1, 1, 0]) : 0;
+  // The flash: straight to full white, held for about a quarter of a second, then a slower fade (0.7 s in all).
+  const ft = (f - b.flash) / (0.7 * fps);
+  const flash = ft >= 0 && ft <= 1 ? interpolate(ft, [0, 0.03, 0.36, 1], [0, 1, 1, 0], { easing: Easing.out(Easing.quad) }) : 0;
   return { ...b, shown, looking: picked ? -1 : looking, holding, hold, picked, press, rest, dim, flash };
 }
 function Board({ st, tiles, cols, rows }: { st: ReturnType<typeof pickState>; tiles: object[]; cols: number; rows: number }) {
@@ -220,7 +223,7 @@ function Board({ st, tiles, cols, rows }: { st: ReturnType<typeof pickState>; ti
 // ——— The Stickies note ———
 // A copy of a macOS Stickies window: pale yellow paper, a slightly deeper title strip with the close box on the left
 // and the collapse box on the right, square to the screen. Text in the system font, typed with a caret.
-const NOTE_C = { x: 960, y: 450 };
+const NOTE_C = { x: 960, y: 466 }, NOTE_S = 740; // a square note; short lines simply fill less of it
 const STICKY = { paper: "#FFF8B0", bar: "#F6E985", edge: "rgba(120,100,0,.22)", ink: "#1d1d1f", select: "#B4D5FE" };
 
 function noteState(f: number, fps: number) {
@@ -250,8 +253,8 @@ function StickyNote({ f, fps }: { f: number; fps: number }) {
   const blur = (1 - q) * 8;
   return (
     <div style={{
-      position: "absolute", left: NOTE_C.x, top: NOTE_C.y, width: 940,
-      transform: `translate(-50%, -50%) translate(${(ix - NOTE_C.x) * (1 - q)}px, ${(iy - NOTE_C.y) * (1 - q)}px) scale(${0.05 + 0.95 * clamp(p * 1.1, 0, 1.15)}, ${0.05 + 0.95 * p})`,
+      position: "absolute", left: NOTE_C.x, top: NOTE_C.y, width: NOTE_S, height: NOTE_S,
+      transform: `translate(-50%, -50%) translate(${(ix - NOTE_C.x) * (1 - q)}px, ${(iy - NOTE_C.y) * (1 - q)}px) scale(${0.05 + 0.95 * p})`,
       opacity: clamp(p * 3, 0, 1), filter: blur > 0.3 ? `blur(${blur}px)` : undefined,
       background: STICKY.paper, borderRadius: 10, overflow: "hidden",
       boxShadow: `0 0 0 1px ${STICKY.edge}, 0 30px 70px -12px rgba(40,24,90,.45), 0 8px 20px rgba(40,24,90,.18)`,
@@ -262,9 +265,9 @@ function StickyNote({ f, fps }: { f: number; fps: number }) {
           <div style={{ position: "absolute", left: 2, right: 2, top: 4, height: 1.5, background: "rgba(90,75,0,.45)" }} />
         </div>
       </div>
-      <div style={{ height: 250, boxSizing: "border-box", padding: "34px 50px", fontFamily: "var(--sys)", fontWeight: 600, fontSize: 84, lineHeight: 1.12, letterSpacing: -1.8, color: STICKY.ink, fontFeatureSettings: '"ss01"' }}>
-        <span style={{ background: sel ? STICKY.select : undefined, borderRadius: 3 }}>{shown}</span>
-        <span style={{ display: "inline-block", width: 4, height: 82, marginLeft: 3, verticalAlign: "-12px", background: STICKY.ink, opacity: caretOn ? 1 : 0 }} />
+      <div style={{ boxSizing: "border-box", padding: "44px 54px", fontFamily: "var(--sys)", fontWeight: 600, fontSize: 86, lineHeight: 1.1, letterSpacing: -1.9, color: STICKY.ink, fontFeatureSettings: '"ss01"' }}>
+        <span style={{ background: sel ? STICKY.select : undefined, borderRadius: 3, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>{shown}</span>
+        <span style={{ display: "inline-block", width: 4, height: 84, marginLeft: 3, verticalAlign: "-14px", background: STICKY.ink, opacity: caretOn ? 1 : 0 }} />
       </div>
     </div>
   );
@@ -503,7 +506,7 @@ export function Film() {
           <Board st={b5} tiles={CONFIRM} cols={2} rows={1} />
           {showBlinks && <div className="blink-counter surface" style={{ position: "absolute" }}>{[0, 1, 2].map((i) => <i key={i} data-on={i < blinks || undefined} />)}</div>}
           {dim > 0 && <div className="layer" style={{ background: "#000", opacity: dim }} />}
-          {flash > 0 && <div className="layer" style={{ background: "#FFFDF9", opacity: flash }} />}
+          {flash > 0 && <div className="layer" style={{ background: "#FFFFFF", opacity: flash }} />}
         </ChromeWindow>
         {shade > 0 && <AbsoluteFill style={{ background: "rgb(28,20,54)", opacity: shade }} />}
         <Dock running={["finder", "chrome", "stickies"]} />
@@ -511,12 +514,14 @@ export function Film() {
       <Montage f={f} fps={fps} />
       <StickyNote f={f} fps={fps} />
       <EyePill f={f} fps={fps} open={shut ? 0 : 1} look={look} />
+      {/* The pick flash fills the whole screen, bright enough to see through closed eyelids. */}
+      {flash > 0 && <AbsoluteFill style={{ background: "#FFFFFF", opacity: flash * 0.96 }} />}
 
       {/* Sound: Glance's own (sim/look/states.js), and its click for every mouse and agent click. No music. */}
       {boards.flatMap((b) => b.gaze.map(([, t]) => <Sequence key={"g" + t} from={t}><Audio src={staticFile("sfx/tick.wav")} /></Sequence>))}
       {F.hops.map((t) => <Sequence key={"h" + t} from={t}><Audio src={staticFile("sfx/tick.wav")} volume={0.6} /></Sequence>)}
       {boards.map((b) => <Sequence key={"c" + b.close} from={b.close}><Audio src={staticFile("sfx/hold.wav")} /></Sequence>)}
-      {boards.map((b) => <Sequence key={"f" + b.flash} from={b.flash}><Audio src={staticFile("sfx/chime.wav")} /></Sequence>)}
+      {boards.map((b) => <Sequence key={"f" + b.flash} from={b.flash}><Audio src={staticFile("sfx/confirm.wav")} /></Sequence>)}
       {[F.blink1, F.blink2].map((t) => <Sequence key={"b" + t} from={t + 3}><Audio src={staticFile("sfx/tick.wav")} volume={0.6} /></Sequence>)}
       {[...F.clicks, ...CURSOR.map(([t]) => t)].map((t) => <Sequence key={"k" + t} from={t}><Audio src={staticFile("sfx/click.wav")} /></Sequence>)}
     </AbsoluteFill>
