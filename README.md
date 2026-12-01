@@ -64,7 +64,7 @@ Built at the H Company hackathon in London on 28 November 2026, where it placed 
 - **Does the task for you.** The agent clicks, types, scrolls, drags and navigates in your real tab, through the Chrome DevTools Protocol. A ghost cursor and a status pill show each action before it happens.
 - **Asks instead of guessing.** For open-ended tasks Holo asks 3 to 5 short questions first, and your answers become tiles you can pick with a blink. Before anything that cannot be undone it asks Yes or No. Yes is the left half of the screen and No is the right half.
 - **Lets you speak a task.** Blink three times, say what you want, and Glance reads it back for a Yes or No before it runs.
-- **Gives feedback you can sense with your eyes shut.** Closing your eyes dims the screen, and a pick ends with one soft flash. Eyelids let light through, so you know the blink counted. [More on this.](#design-language)
+- **Gives feedback you can sense with your eyes shut.** Holding your eyes shut dims the screen and a sound builds up. The pick lands with one strong white flash and a click. Eyelids let light through, so you know the blink counted. [More on this.](#design-language)
 - **Plays simple games.** Tiles for Tetris, Subway Surfers and Temple Run press the keys directly, with no agent in the loop, so a single blink feels instant.
 - **Runs without the extension.** A simulator shows the real panel and overlay in a tab. The mouse is the gaze and Space closes the eyes.
 - **Updates itself for the team.** `npm run live` pulls new commits and rebuilds, and Chrome reloads the extension when the panel is closed.
@@ -167,7 +167,9 @@ Holo writes the suggestions live for any page. These sites also have hand-writte
 
 ## Design language
 
-A calm, near-monochrome utility style, set by Apple's setup screens and Vercel's black-and-hairline look. The type is Hyperlegible Sans, bundled with the extension, because its letter shapes keep I, l and 1 or O and 0 from looking alike.
+A calm, near-monochrome utility style, set by Apple's setup screens and Vercel's black-and-hairline look. The type is Hyperlegible Sans, bundled with the extension, because its letter shapes keep I and l from looking alike. Figures are tabular, which draws a plain 0: the font's slashed zero flickered like a glitch when tiles moved.
+
+The [launch film](docs/video/glance-launch-16x9.mp4) and the extension share one design: the same flash, the same settle after a pick and the same sounds.
 
 The overlay sits on someone else's website and has to work on top of any page. Each tile is set like a small poster: a small caption over a very large title, with the words pushed to the outer edge of the screen so that two titles are never close together. The text stays black in every state, so contrast never drops.
 
@@ -180,7 +182,9 @@ The overlay sits on someone else's website and has to work on top of any page. E
 | Fill ramp | lime `#E2F0BD` to pink `#F6CEE7` | The progress fill that rises through a tile while a hold runs. Skipped while your eyes are shut. |
 | OK · danger | `#1F9D55` · `#DA2F35` | Success and error states |
 | Shape | 10 px tile radius, 8 px gap, 20 px inset | The grid |
-| Motion | `cubic-bezier(.2, .8, .2, 1)` | Every transition. No bounce. Respects `prefers-reduced-motion`. |
+| Motion | `cubic-bezier(.2, .8, .2, 1)` | Every transition. No bounce, except one small press when a pick lands (the tile dips to 97% and springs back over 0.42 s). Respects `prefers-reduced-motion`. |
+| Flash | `#FFFFFF`, 0.7 s | Full white at once, held for a quarter of a second, then a softer fade. Only when a pick is made with the eyes shut. |
+| Sound | Build-up, then confirm | While the eyes stay shut, ticks speed up and climb over a rising swell. The confirm is a click with a low thump and a short two-note ring. Made live in Web Audio ([`pickSound.ts`](packages/react-gaze/src/pickSound.ts)). |
 
 The state colours come from Radix Colors v3. All tokens live in [`extension/src/overlay/tokens.css`](extension/src/overlay/tokens.css), and the components only use those names.
 
@@ -194,7 +198,9 @@ The state colours come from Radix Colors v3. All tokens live in [`extension/src/
 | Stopping needs two long blinks within 3 s | A stray blink must not kill a run, but Stop still has to be reachable with the eyes alone. |
 | Yes is the left half and No the right half | Left versus right is the most robust split a webcam tracker can make. A yes or no question is always two big halves, whatever grid is on screen. |
 | Holo asks before it books, buys or sends | The person stays in charge of anything that cannot be undone. Passwords and payment details are never typed. |
-| Feedback you can see with your eyes shut | Eyelids let a little light through, mostly red. Colour is lost but a change of brightness across the screen still comes through. The screen goes dark when the hold starts, brightens with the timer and gives one warm flash when the choice is made. One flash per pick, never a strobe, and peach rather than saturated red. |
+| Feedback you can see with your eyes shut | Eyelids let a little light through, mostly red. Colour is lost but a change of brightness across the screen still comes through. The screen goes dark when the hold starts, brightens with the timer and gives one strong white flash when the choice is made, held long enough to come through the lids. One flash per pick, never a strobe, and white rather than saturated red. |
+| Feedback you can hear with your eyes shut | A sound builds up while the eyes stay shut and peaks as the pick lands, then a click confirms it. It only starts once the eyes have been shut longer than a normal blink, so ordinary blinking stays silent. |
+| The picked tile settles after the flash | A small press and spring-back shows which tile was picked. Under the white it would be missed, so it waits until the flash lifts. Subtle on purpose: felt more than seen. |
 | The page is blurred and washed out behind the grid | The tiles stand alone, over any website. |
 | Setup is two clicks, then hands-free | An eye-gaze tool should not need ten clicks. Keys wait until an agent needs one. |
 | The distance meter only appears when you need to move | It used to cover a tile the whole time. |

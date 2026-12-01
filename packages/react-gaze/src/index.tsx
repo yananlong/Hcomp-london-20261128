@@ -1,5 +1,6 @@
 import { TripleBlinkDetector } from "./blinks";
 import { playCellTone } from "./sound";
+import { PICK_SOUND_GATE_MS, playConfirm, startBuildUp, stopBuildUp } from "./pickSound";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GazeEngine, type StepOut, type TargetFn } from "./engine";
 import { convertVideoFrameToImageData } from "./vendor/webeyetrack/utils/misc";
@@ -13,6 +14,7 @@ export type { StepOut } from "./engine";
 export { OneEuro2D } from "./filter";
 export { TripleBlinkDetector, type TripleBlinkOptions } from "./blinks";
 export { playCellTone, cellFrequency, cellNote } from "./sound";
+export { PICK_SOUND_GATE_MS, playConfirm, startBuildUp, stopBuildUp } from "./pickSound";
 export { CALIBRATION_PLAN, CALIBRATION_POINTS, VALIDATION_POINTS, cellOf, axisEdges, cellCentres, quadrantOf, scoreValidation } from "./calibration";
 export type { CalibrationQuality, GazePoint, PlanStep, PointResult, Quadrant, GridSize } from "./calibration";
 
@@ -74,8 +76,14 @@ export interface UseGazeOptions {
   longBlinkMs?: number;
   /** Initial screen grid: 2 (four quadrants, default) or 3 (nine cells). Switch later with `setGrid`. */
   grid?: GridSize;
-  /** Play a short sine tone (C major scale, top-left = C) when a long blink selects a cell. Default true. */
+  /** Play a sound when a long blink selects a cell. Default true. */
   sound?: boolean;
+  /**
+   * Which sound. "tones" (default): a short sine tone per cell, C major scale from top-left.
+   * "pick": a build-up while the eyes stay shut (only once they've been shut longer than a normal blink),
+   * peaking as the pick lands, then a confirm click. The design used by the Glance extension and launch film.
+   */
+  soundStyle?: "tones" | "pick";
   /** Fired on a long blink with the quadrant you were looking at just before closing your eyes. */
   onSelect?: (q: Quadrant) => void;
   /** Fired when three quick blinks are detected in a row (see `TripleBlinkDetector`). Only while calibrated. */
@@ -157,12 +165,13 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const [blinkCount, setBlinkCount] = useState(0);
   const onBlink = useRef(opts.onBlink); onBlink.current = opts.onBlink;
   const soundOn = useRef(true); soundOn.current = opts.sound ?? true;
+  const pickSounds = useRef(false); pickSounds.current = opts.soundStyle === "pick";
   const longBlinkMs = useRef(opts.longBlinkMs ?? 400); longBlinkMs.current = opts.longBlinkMs ?? 400;
   const [grid, setGridState] = useState<GridSize>(opts.grid ?? 2);
   const gridRef = useRef<GridSize>(grid);
   const quadRef = useRef<Quadrant | null>(null);
   const quadHist = useRef<{ t: number; q: Quadrant }[]>([]);
-  const blink = useRef<{ since: number; last: number; quad: Quadrant | null; fired: boolean } | null>(null);
+  const blink = useRef<{ since: number; last: number; quad: Quadrant | null; fired: boolean; sounding?: boolean } | null>(null);
   const distEma = useRef(0);
   const calDist = useRef<number | null>(null);
   const distSamples = useRef<number[]>([]);
@@ -209,6 +218,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
       if (r.face && !r.open) {
         let bl = blink.current;
         if (!bl || now - bl.last > 400) {
+          if (bl?.sounding && !bl.fired) stopBuildUp();
           // Use where you were looking ~250 ms before the lids started to close; they drift as they droop.
           const h = quadHist.current.filter((e) => e.t <= now - 250);
           bl = blink.current = { since: now, last: now, quad: (h.length ? h[h.length - 1].q : quadRef.current), fired: false };
@@ -216,16 +226,22 @@ export function useGaze(opts: UseGazeOptions = {}) {
         bl.last = now;
         const p = Math.min(1, (now - bl.since) / longBlinkMs.current);
         setBlinkProgress((v) => (Math.abs(v - p) > 0.04 || p === 1 ? p : v));
+        // Past an ordinary blink's length, start the build-up, fitted to end as the long blink lands.
+        if (soundOn.current && pickSounds.current && !bl.sounding && !bl.fired && bl.quad !== null && now - bl.since >= PICK_SOUND_GATE_MS) {
+          bl.sounding = true;
+          startBuildUp(longBlinkMs.current - (now - bl.since));
+        }
         if (p >= 1 && !bl.fired && bl.quad !== null) {
           bl.fired = true;
           setSelected({ quadrant: bl.quad, at: Date.now() });
-          if (soundOn.current) playCellTone(bl.quad);
+          if (soundOn.current) { if (pickSounds.current) playConfirm(); else playCellTone(bl.quad); }
           onSelect.current?.(bl.quad);
         }
       } else if (blink.current) {
         // Eyes open again before the long blink fired: report it as a short blink (a lost face is not a blink).
         const bl = blink.current;
         if (r.face && r.open && !bl.fired && bl.quad !== null) onBlink.current?.(bl.quad, now - bl.since);
+        if (bl.sounding && !bl.fired) stopBuildUp();
         blink.current = null; setBlinkProgress(0);
       }
     }

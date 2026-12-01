@@ -38,9 +38,10 @@ export function connectPanel({ store, host }) {
     // tag replaces the tile's default caption ("Starting"), e.g. "Selected" in test mode.
     select: ({ cell, armed, tag }) => {
       const { gaze, flash } = get();
-      set({ selection: { cell, state: armed ? "armed" : "picked", tag }, ...(gaze.closed ? { flash: flash + 1, lightSpent: true } : null) });
+      // flashed: picked with the eyes shut, so the white flash plays first and the tile's settle waits for it to lift.
+      set({ selection: { cell, state: armed ? "armed" : "picked", tag, flashed: gaze.closed }, ...(gaze.closed ? { flash: flash + 1, lightSpent: true } : null) });
       if (armed) clearTimeout(timers.picked);
-      else later("picked", 650, () => set({ selection: initialState.selection }));
+      else later("picked", gaze.closed ? 1100 : 650, () => set({ selection: initialState.selection }));
     },
 
     tuner: ({ visible, status, ratio }) => set({ tuner: { visible: !!visible, status: status || "", ratio: ratio || 0 } }),
